@@ -53,13 +53,13 @@ def draw_plots(mode, key, executions, mch_name, x_bounds):
     assert len(key_elems) == 3
     bench_display = util_graph.BENCHMARKS.get(
         key_elems[0], key_elems[0].title())
-    display_key = "%s, %s" % (bench_display, key_elems[1])
+    display_key = "%s: %s" % (bench_display, key_elems[1])
 
     for idx in xrange(len(executions)):
         fig, axes = plt.subplots(1, 1, squeeze=False)
 
         data = executions[idx]
-        title = "%s, %s, Execution #%d" % (display_key, mch_name.title(), idx)
+        title = "%s: %s: Execution %d" % (display_key, mch_name.title(), idx)
         axis = axes[0, 0]
         axis.ticklabel_format(useOffset=False)
 
@@ -87,8 +87,18 @@ def draw_plots(mode, key, executions, mch_name, x_bounds):
             filename = "graph__%s__1x1__%s__exec%03d__%s__%s.pdf" % \
                 (mch_name, key.replace(":", "_"),
                  idx, x_bounds[0], x_bounds[1])
+            filename_tikz = "graph__2x2__%s__%s__%s.tikz" % \
+                (key.replace(":", "_"), x_bounds[0], x_bounds[1])
             fig.set_size_inches(*EXPORT_SIZE_INCHES)
-            plt.savefig(filename=filename, format="pdf", dpi=300)
+            try:
+                from matplotlib2tikz import save as tikz_save
+                tikz_save(filename_tikz,
+                          figureheight = '\\figureheight',
+                          figurewidth = '\\figurewidth')
+            except:
+                pass
+            finally:
+                plt.savefig(filename=filename, format="pdf", dpi=300)
         plt.close()
 
 if __name__ == "__main__":
