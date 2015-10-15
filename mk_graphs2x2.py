@@ -101,8 +101,8 @@ def draw_plot(mode, key, executions, mch_names, x_bounds):
     display_key = "%s %s" % (bench_display, key_elems[1])
 
     fig.subplots_adjust(**SUBPLOT_PARAMS)
-    fig.suptitle(display_key, fontsize=SUPTITLE_FONT_SIZE, fontweight="bold")
     if mode == "interactive":
+        fig.suptitle(display_key, fontsize=SUPTITLE_FONT_SIZE, fontweight="bold")
         mng = plt.get_current_fig_manager()
         mng.resize(*mng.window.maxsize())
         plt.show()
@@ -120,6 +120,7 @@ def draw_plot(mode, key, executions, mch_names, x_bounds):
         except:
             pass
         finally:
+            fig.suptitle(display_key, fontsize=SUPTITLE_FONT_SIZE, fontweight="bold")
             plt.savefig(filename=filename, format="pdf", dpi=300)
     plt.close()
 
