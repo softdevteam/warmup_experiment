@@ -1,22 +1,35 @@
 #!/usr/bin/env python2.7
 """
-usage:
-mk_graphs1x2.py <mode> <results file>
+usage: Plot data from Krun results files. [-h] [--interactive]
+                                          [--filename JSON_FILES]
+                                          [--benchmark BENCHMARK]
 
-where mode is one of {interactive, export}
+optional arguments:
+  -h, --help            show this help message and exit
+  --interactive, -i     Display graphs (rather than writing to a file)
+  --filename JSON_FILES, -f JSON_FILES
+                        Krun results file. This switch can be used repeatedly
+                        to chart data from a number of results files.
+  --benchmark BENCHMARK, -b BENCHMARK
+                        Only draw charts for a specific benchmark/vm/variant
+                        triplet. e.g. binarytrees:Hotspot:default-java
 """
 
+import argparse
 import bz2
-import sys
+import datetime
 import json
 import matplotlib
-matplotlib.use("TkAgg")
+matplotlib.use('TkAgg')
 import matplotlib.pyplot as plt
+# from matplotlib.backends.backend_pdf import PdfPages
+import os
+import os.path
 import util_graph
 
-EXECUTIONS = 2
-
 plt.figure(tight_layout=True)
+
+PDF_FILENAME = 'krun_results.pdf'
 
 SUPTITLE_FONT_SIZE = 18
 
@@ -25,7 +38,7 @@ SUPTITLE_FONT_SIZE = 18
 SUBPLOT_PARAMS = {
     'hspace': 0.35,
     'bottom': 0.07,
-    'left': 0.05,
+    'left': 0.07,
     'right': 0.98,
     'top': 0.93,
     'wspace': 0.15,
@@ -34,40 +47,44 @@ SUBPLOT_PARAMS = {
 EXPORT_SIZE_INCHES = 20, 8
 
 
-def usage():
-    print(__doc__)
-    sys.exit(1)
+def main(is_interactive, data_dcts, percentiles, window_size, benchmark=None):
+    """Create a new dictonary in bmark->machine->data format.
+    Plot all data.
+    """
+    data = dict()
+    if benchmark is not None:
+        bmark_data = dict()
+        for machine in data_dcts:
+            if benchmark in data_dcts[machine]:
+                bmark_data[machine] = data_dcts[machine][benchmark]
+        data[benchmark] = bmark_data
+        # TODO: Plot data.
+        # draw_plot(is_interactive, benchmark, executions, machine)
+    else:
+        for machine in data_dcts:
+            keys = sorted(data_dcts[machine]['data'].keys())
+            for key in keys:
+                bench, vm, variant = key.split(':')
+                executions = data_dcts[machine]['data'][key]
+                if len(executions) == 0:
+                    print('Skipping: %s (no executions)' % key)
+                elif len(executions[0]) == 0:
+                    print('Skipping: %s (benchmark crashed)' % key)
+                else:
+                    draw_plot(is_interactive, key, executions,
+                              machine, percentiles, window_size)
 
 
-def read_results_file(results_file):
-    results = None
-    with bz2.BZ2File(results_file, "rb") as f:
-        results = json.loads(f.read())
-        return results
-    return None
+def draw_plot(is_interactive, key, executions,
+              machine_name, percentiles, window_size):
+    """Plot a single benchmark (may have been executed on multiple machines).
+    """
+    print('Plotting benchmark: %s...' % key)
 
-
-def main(mode, data_dcts, mch_name):
-    keys = sorted(data_dcts["data"].keys())
-    for key in keys:
-        bench, vm, variant = key.split(":")
-        executions = data_dcts["data"][key]
-        if len(executions) == 0:
-            print "Skipping: %s (no executions)" % key
-        elif len(executions[0]) == 0:
-            print "Skipping: %s (benchmark crashed)" % key
-        else:
-            draw_plot(mode, key, executions, mch_name)
-
-
-def draw_plot(mode, key, executions, mch_name):
-    print("Drawing %s..." % key)
-
-    assert len(executions) == EXECUTIONS
     n_files = 1  # number of json files
 
     # find the min and max y values across all plots for this view.
-    y_min, y_max = float("inf"), float("-inf")
+    y_min, y_max = float('inf'), float('-inf')
     for execution in executions:
         y_min = min(min(execution), y_min)
         y_max = max(max(execution), y_max)
@@ -78,63 +95,139 @@ def draw_plot(mode, key, executions, mch_name):
     y_min -= adj
     y_max += adj
 
-    fig, axes = plt.subplots(n_files, EXECUTIONS, squeeze=False)
+    fig, axes = plt.subplots(n_files, len(executions), squeeze=False)
 
-    row = 0
-    col = 0
-
-    for idx in range(EXECUTIONS):
+    row, col = 0, 0
+    for idx in range(len(executions)):
         data = executions[idx]
-        title = "%s, Execution #%d" % (mch_name.title(), idx)
+        title = '%s, Execution #%d' % (machine_name.title(), idx)
         axis = axes[row, col]
         axis.ticklabel_format(useOffset=False)
-
         x_bounds = [0, len(data)]
         axis.set_xlim(x_bounds)
-        util_graph.draw_runseq_subplot(axis, data, title, x_bounds,
-                                       [y_min, y_max])
+        util_graph.draw_subplot(axis, data, title, x_bounds, [y_min, y_max],
+                                percentiles, window_size)
         col += 1
     row += 1
     col = 0
 
-    key_elems = key.split(":")
-    assert len(key_elems) == 3
+    key_elems = key.split(':')
+    assert len(key_elems) == 3, \
+            'Malformed Krun results file: bad benchmark name: %s' % key
     bench_display = util_graph.BENCHMARKS.get(
         key_elems[0], key_elems[0].title())
-    display_key = "%s, %s" % (bench_display, key_elems[1])
+    display_key = '%s, %s' % (bench_display, key_elems[1])
 
     fig.subplots_adjust(**SUBPLOT_PARAMS)
-    fig.suptitle(display_key, fontsize=SUPTITLE_FONT_SIZE, fontweight="bold")
-    if mode == "interactive":
+    fig.suptitle(display_key, fontsize=SUPTITLE_FONT_SIZE, fontweight='bold')
+    if is_interactive:
         mng = plt.get_current_fig_manager()
         mng.resize(*mng.window.maxsize())
         plt.show()
     else:
-        filename = "graph__1x2__%s__%s__%s.pdf" % \
-            (key.replace(":", "_"), x_bounds[0], x_bounds[1])
+        filename = "graph__%s__2x1__%s__exec%03d__%s__%s.pdf" % \
+                   (machine_name, key.replace(":", "_"),
+                    idx, x_bounds[0], x_bounds[1])
         fig.set_size_inches(*EXPORT_SIZE_INCHES)
-        plt.savefig(filename=filename, format="pdf", dpi=300)
+        plt.savefig(filename=filename, format='pdf', dpi=300)
     plt.close()
 
-if __name__ == "__main__":
-    try:
-        mode = sys.argv[1]
-    except IndexError:
-        usage()
 
-    if mode not in ["interactive", "export"]:
-        usage()
+def set_pdf_metadata(pdf_document):
+    """Set metadata fields inside a PDF document.
+    """
+    info_dict = pdf_document.info_dict()
+    info_dict['Title'] = 'Krun results'
+    info_dict['Author'] = 'soft-dev.org'
+    info_dict['Creator'] = 'http://github.com/softdevteam/warmup_experiment'
+    info_dict['Subject'] = 'Benchmarking results'
+    info_dict['Keywords']= ('benchmark experiment interpreter measurement ' +
+                            'software virtual machine')
+    info_dict['CreationDate'] = datetime.datetime.today()
+    info_dict['ModDate'] = datetime.datetime.today()
 
-    try:
-        json_file = sys.argv[2]
-        machine_name = sys.argv[3]
-    except IndexError:
-        usage()
 
-    data_dct = read_results_file(json_file)
-    if data_dct is None:
-        print "Could not unpack results in:", json_file
-        sys.exit(1)
+def read_krun_results_file(results_file):
+    """Return the JSON data stored in a Krun results file.
+    """
+    results = None
+    with bz2.BZ2File(results_file, 'rb') as file_:
+        results = json.loads(file_.read())
+        return results
+    return None
 
+
+def get_data_dictionaries(json_files):
+    """Read a list of BZipped JSON files and return their contents as a
+    dictionaries of machine name -> JSON values.
+    """
+    data_dictionary = dict()
+    for filename in json_files:
+        assert os.path.exists(filename), 'File %s does not exist.' % filename
+        print('Loading: %s' % filename)
+        data = read_krun_results_file(filename)
+        machine_name = data['audit']['uname'].split(' ')[1]
+        if '.' in machine_name:  # Remove domain, if there is one.
+            machine_name = machine_name.split('.')[0]
+        data_dictionary[machine_name] = data
+    return data_dictionary
+
+
+def create_cli_parser():
+    """Create a parser to deal with command line switches.
+    """
+    script = os.path.basename(__file__)
+    description = (('Plot data from Krun results file(s).' +
+                    '\nExample usage:\n\n$ python %s -f results1.json.bz2\n' +
+                    '$ python %s -i -f results1.json.bz2 -f results2.json.bz2' +
+                    ' --window 250 -p 99 -p 95 -p 90\n') % (script, script))
+    parser = argparse.ArgumentParser(description)
+    parser.add_argument('--interactive', '-i',
+                        action='store_true',
+                        dest='interactive',
+                        default=False,
+                        help='Display graphs (rather than writing to a file)')
+    parser.add_argument('--filename', '-f',
+                        action='append',
+                        dest='json_files',
+                        default=[],
+                        type=str,
+                        help=('Krun results file. This switch can be used ' +
+                              'repeatedly to chart data from a number of ' +
+                              'results files.'))
+    parser.add_argument('--percentiles', '-p',
+                        action='append',
+                        dest='percentiles',
+                        default=[99],
+                        type=int,
+                        help=('Percentiles to plot. This switch can be used ' +
+                              'repeatedly to chart a number of sliding ' +
+                              'window percentiles.'))
+    parser.add_argument('--window', '-w',
+                        action='store',
+                        dest='window_size',
+                        default=200,
+                        type=int,
+                        help='Size of the sliding window used to draw percentiles.')
+    parser.add_argument('--benchmark', '-b',
+                        action='store',
+                        dest='benchmark',
+                        default=None,
+                        type=str,
+                        help=('Only draw charts for a specific benchmark/' +
+                              'vm/variant triplet. ' +
+                              'e.g. binarytrees:Hotspot:default-java'))
+    return parser
+
+
+if __name__ == '__main__':
+    options = create_cli_parser().parse_args()
     plt.close()  # avoid extra blank window
-    main(mode, data_dct, machine_name)
+    print ('Charting with sliding window size: %d and percentiles: %s' %
+           (options.window_size, " ".join([str(pc) for pc in options.percentiles])))
+    float_percentiles = [float(pc) for pc in options.percentiles]
+    main(options.interactive,
+         get_data_dictionaries(options.json_files),
+         float_percentiles,
+         options.window_size,
+         benchmark=options.benchmark)

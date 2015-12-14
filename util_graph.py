@@ -1,6 +1,5 @@
 import math
 import matplotlib
-
 import matplotlib.style
 matplotlib.style.use("ggplot")
 
@@ -11,8 +10,6 @@ BENCHMARKS = {
     "fannkuch_redux":   "Fannkuch Redux",
     "nbody":            "N-Body",
 }
-
-PERCENTILES = [99.0, 95.0, 90.0, 75.0]
 
 GRID_MINOR_X_DIVS = 20
 GRID_MAJOR_X_DIVS = 10
@@ -72,7 +69,7 @@ def compute_grid_offsets(d_min, d_max, num):
 def calculate_percentile(percentile, value, data):
     """Data should be a 1xn matrix.
     Use the nearest rank method.
-    (float, float, float sequence) -> float
+    calculate_percentile : (float, float, float sequence) -> float
     """
     data_sorted = sorted(data)
     # Ordinal rank.
@@ -82,41 +79,41 @@ def calculate_percentile(percentile, value, data):
     return value
 
 
-def sliding_window_percentiles(data, window_size=200):
+def _clamp_window_size(index, data_size, window_size=200):
+    """Return the window of data which should be used to calculate a moving
+    window percentile or average. Clamped to the 0th and (len-1)th indices
+    of the sequence.
+
+    E.g.
+    _clamp_window_size(50, 1000, 200)  == (0,    150)
+    _clamp_window_size(300, 1000, 200) == (200, 400)
+    _clamp_window_size(950, 1000, 200) == (850, 1000)
+    """
+    half_window = window_size / 2
+    lh_index = 0 if (index - half_window) < 0 else index - half_window
+    rh_index = data_size if (index + half_window) > data_size else index + half_window
+    return (lh_index, rh_index)
+
+
+def sliding_window_percentiles(data, percentiles, window_size=200):
     """Data should be a 1xn matrix.
     Returns a dictionary of:
         percentile : float -> percentile values : float list
     """
-    percentiles = dict()
-    for percentile in PERCENTILES:
-        percentiles[percentile] = list()
+    pc_data = dict()
+    for percentile in percentiles:
+        pc_data[percentile] = list()
     for index, datum in enumerate(data):
-        window = data[index:(index + window_size)]
-        for percentile in PERCENTILES:
-            if index < window_size:
-                value = 0.0
-            else:
-                value = calculate_percentile(percentile, datum, window)
-            percentiles[percentile].append(value)
-    return percentiles
+        l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
+        window = data[l_slice:r_slice]
+        assert len(window) == r_slice - l_slice
+        for percentile in percentiles:
+            value = calculate_percentile(percentile, datum, window)
+            pc_data[percentile].append(value)
+    return pc_data
 
 
-def calculate_percentiles_so_far(data):
-    """Data should be a 1xn matrix.
-    Returns a dictionary of:
-        percentile : float -> percentile values : float list
-    """
-    percentiles = dict()
-    for percentile in PERCENTILES:
-        percentiles[percentile] = list()
-    for index, datum in enumerate(data):
-        for percentile in PERCENTILES:
-            value = calculate_percentile(percentile, datum, data[:(index + 1)])
-            percentiles[percentile].append(value)
-    return percentiles
-
-
-def draw_runseq_subplot(axis, data, title, x_range, y_range):
+def draw_subplot(axis, data, title, x_range, y_range, percentiles, window_size):
     major_xticks = compute_grid_offsets(
         x_range[0], x_range[1], GRID_MAJOR_X_DIVS)
     minor_xticks = compute_grid_offsets(
@@ -132,15 +129,14 @@ def draw_runseq_subplot(axis, data, title, x_range, y_range):
     axis.plot(data, color=LINE_COLOUR, linewidth=LINE_WIDTH, label="Measurements")
 
     # Plot percentiles.
-    percentiles = sliding_window_percentiles(data, 200)
-#    percentiles = calculate_percentiles_so_far(data)
-    for percentile in percentiles:
+    pc_data = sliding_window_percentiles(data, percentiles, window_size)
+    for percentile in pc_data:
         label = r"$%d^\mathsf{th}$ percentile" % int(percentile)
-        axis.plot(percentiles[percentile], label=label)
+        axis.plot(pc_data[percentile], label=label)
 
     axis.set_title(title, fontsize=TITLE_FONT_SIZE)
     axis.set_xlabel("Iteration", fontsize=AXIS_FONTSIZE)
     axis.set_ylabel("Time(s)", fontsize=AXIS_FONTSIZE)
     axis.set_ylim(y_range)
-    legend = axis.legend(ncol=2)
+    legend = axis.legend(ncol=3, fontsize='small')
     legend.draw_frame(False)
