@@ -1,4 +1,8 @@
+import math
 import matplotlib
+
+import matplotlib.style
+matplotlib.style.use("ggplot")
 
 # Display names that can't be formatted with .title()
 BENCHMARKS = {
@@ -7,6 +11,8 @@ BENCHMARKS = {
     "fannkuch_redux":   "Fannkuch Redux",
     "nbody":            "N-Body",
 }
+
+PERCENTILES = [99.0, 95.0, 90.0, 75.0]
 
 GRID_MINOR_X_DIVS = 20
 GRID_MAJOR_X_DIVS = 10
@@ -62,11 +68,55 @@ def compute_grid_offsets(d_min, d_max, num):
     freq =  rng / num
     return [d_min + i * freq for i in xrange(num + 1)]
 
-def draw_runseq_subplot(axis, data, title, x_range, y_range):
-    d_len = len(data)
-    d_min = min(data)
-    d_max = max(data)
 
+def calculate_percentile(percentile, value, data):
+    """Data should be a 1xn matrix.
+    Use the nearest rank method.
+    (float, float, float sequence) -> float
+    """
+    data_sorted = sorted(data)
+    # Ordinal rank.
+    rank = math.ceil((percentile / 100.0) * len(data_sorted))
+    # Percentile value.
+    value = data_sorted[int(rank) - 1]
+    return value
+
+
+def sliding_window_percentiles(data, window_size=200):
+    """Data should be a 1xn matrix.
+    Returns a dictionary of:
+        percentile : float -> percentile values : float list
+    """
+    percentiles = dict()
+    for percentile in PERCENTILES:
+        percentiles[percentile] = list()
+    for index, datum in enumerate(data):
+        window = data[index:(index + window_size)]
+        for percentile in PERCENTILES:
+            if index < window_size:
+                value = 0.0
+            else:
+                value = calculate_percentile(percentile, datum, window)
+            percentiles[percentile].append(value)
+    return percentiles
+
+
+def calculate_percentiles_so_far(data):
+    """Data should be a 1xn matrix.
+    Returns a dictionary of:
+        percentile : float -> percentile values : float list
+    """
+    percentiles = dict()
+    for percentile in PERCENTILES:
+        percentiles[percentile] = list()
+    for index, datum in enumerate(data):
+        for percentile in PERCENTILES:
+            value = calculate_percentile(percentile, datum, data[:(index + 1)])
+            percentiles[percentile].append(value)
+    return percentiles
+
+
+def draw_runseq_subplot(axis, data, title, x_range, y_range):
     major_xticks = compute_grid_offsets(
         x_range[0], x_range[1], GRID_MAJOR_X_DIVS)
     minor_xticks = compute_grid_offsets(
@@ -76,12 +126,21 @@ def draw_runseq_subplot(axis, data, title, x_range, y_range):
     minor_yticks = compute_grid_offsets(
         y_range[0], y_range[1], GRID_MINOR_Y_DIVS)
 
-    style_axis(axis, major_xticks, minor_xticks,
-                          major_yticks, minor_yticks)
+    style_axis(axis, major_xticks, minor_xticks, major_yticks, minor_yticks)
 
-    axis.plot(data, color=LINE_COLOUR, linewidth=LINE_WIDTH)
+    # Plot original data.
+    axis.plot(data, color=LINE_COLOUR, linewidth=LINE_WIDTH, label="Measurements")
+
+    # Plot percentiles.
+    percentiles = sliding_window_percentiles(data, 200)
+#    percentiles = calculate_percentiles_so_far(data)
+    for percentile in percentiles:
+        label = r"$%d^\mathsf{th}$ percentile" % int(percentile)
+        axis.plot(percentiles[percentile], label=label)
 
     axis.set_title(title, fontsize=TITLE_FONT_SIZE)
     axis.set_xlabel("Iteration", fontsize=AXIS_FONTSIZE)
     axis.set_ylabel("Time(s)", fontsize=AXIS_FONTSIZE)
     axis.set_ylim(y_range)
+    legend = axis.legend(ncol=2)
+    legend.draw_frame(False)
