@@ -1,18 +1,6 @@
 #!/usr/bin/env python2.7
 """
-usage: Plot data from Krun results files. [-h] [--interactive]
-                                          [--filename JSON_FILES]
-                                          [--benchmark BENCHMARK]
-
-optional arguments:
-  -h, --help            show this help message and exit
-  --interactive, -i     Display graphs (rather than writing to a file)
-  --filename JSON_FILES, -f JSON_FILES
-                        Krun results file. This switch can be used repeatedly
-                        to chart data from a number of results files.
-  --benchmark BENCHMARK, -b BENCHMARK
-                        Only draw charts for a specific benchmark/vm/variant
-                        triplet. e.g. binarytrees:Hotspot:default-java
+Plot data from Krun results file(s).
 """
 
 import argparse
@@ -47,7 +35,8 @@ SUBPLOT_PARAMS = {
 EXPORT_SIZE_INCHES = 20, 8
 
 
-def main(is_interactive, data_dcts, percentiles, window_size, benchmark=None):
+def main(is_interactive, data_dcts, percentiles, window_size,
+         level, num_samples, benchmark=None):
     """Create a new dictonary in bmark->machine->data format.
     Plot all data.
     """
@@ -59,7 +48,6 @@ def main(is_interactive, data_dcts, percentiles, window_size, benchmark=None):
                 bmark_data[machine] = data_dcts[machine][benchmark]
         data[benchmark] = bmark_data
         # TODO: Plot data.
-        # draw_plot(is_interactive, benchmark, executions, machine)
     else:
         for machine in data_dcts:
             keys = sorted(data_dcts[machine]['data'].keys())
@@ -71,12 +59,12 @@ def main(is_interactive, data_dcts, percentiles, window_size, benchmark=None):
                 elif len(executions[0]) == 0:
                     print('Skipping: %s (benchmark crashed)' % key)
                 else:
-                    draw_plot(is_interactive, key, executions,
-                              machine, percentiles, window_size)
+                    draw_plot(is_interactive, key, executions, machine,
+                              percentiles, level, num_samples, window_size)
 
 
-def draw_plot(is_interactive, key, executions,
-              machine_name, percentiles, window_size):
+def draw_plot(is_interactive, key, executions, machine_name,
+              percentiles, level, num_samples, window_size):
     """Plot a single benchmark (may have been executed on multiple machines).
     """
     print('Plotting benchmark: %s...' % key)
@@ -106,7 +94,7 @@ def draw_plot(is_interactive, key, executions,
         x_bounds = [0, len(data)]
         axis.set_xlim(x_bounds)
         util_graph.draw_subplot(axis, data, title, x_bounds, [y_min, y_max],
-                                percentiles, window_size)
+                                percentiles, level, num_samples, window_size)
         col += 1
     row += 1
     col = 0
@@ -180,7 +168,9 @@ def create_cli_parser():
     description = (('Plot data from Krun results file(s).' +
                     '\nExample usage:\n\n$ python %s -f results1.json.bz2\n' +
                     '$ python %s -i -f results1.json.bz2 -f results2.json.bz2' +
-                    ' --window 250 -p 99 -p 95 -p 90\n') % (script, script))
+                    ' --window 250 -l 99 -s 100000 -p 99 -p 95 -p 90\n' +
+                    '$ python %s -b  binarytrees:Hotspot:default-java') %
+                   (script, script, script))
     parser = argparse.ArgumentParser(description)
     parser.add_argument('--interactive', '-i',
                         action='store_true',
@@ -198,7 +188,7 @@ def create_cli_parser():
     parser.add_argument('--percentiles', '-p',
                         action='append',
                         dest='percentiles',
-                        default=[99],
+                        default=[1, 99],
                         type=int,
                         help=('Percentiles to plot. This switch can be used ' +
                               'repeatedly to chart a number of sliding ' +
@@ -209,6 +199,19 @@ def create_cli_parser():
                         default=200,
                         type=int,
                         help='Size of the sliding window used to draw percentiles.')
+    parser.add_argument('--level', '-l',
+                        action='store',
+                        dest='level',
+                        default=99.0,
+                        type=float,
+                        help='Level of confidence.')
+    parser.add_argument('--samples', '-s',
+                        action='store',
+                        dest='num_samples',
+                        default=10000,
+                        type=int,
+                        help=('Number of bootstrap samples used to estimate ' +
+                              'the rolling confidence interval.'))
     parser.add_argument('--benchmark', '-b',
                         action='store',
                         dest='benchmark',
@@ -223,11 +226,15 @@ def create_cli_parser():
 if __name__ == '__main__':
     options = create_cli_parser().parse_args()
     plt.close()  # avoid extra blank window
-    print ('Charting with sliding window size: %d and percentiles: %s' %
-           (options.window_size, " ".join([str(pc) for pc in options.percentiles])))
+    print (('Charting with sliding window size: %d, confidence level: %d ' +
+            'bootstrap samples: %d and percentiles: %s') %
+            (options.window_size, options.level, options.num_samples,
+             " ".join([str(pc) for pc in options.percentiles])))
     float_percentiles = [float(pc) for pc in options.percentiles]
     main(options.interactive,
          get_data_dictionaries(options.json_files),
          float_percentiles,
          options.window_size,
+         options.level,
+         options.num_samples,
          benchmark=options.benchmark)

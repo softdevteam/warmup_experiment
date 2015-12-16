@@ -1,7 +1,11 @@
-import math
 import matplotlib
-import matplotlib.style
-matplotlib.style.use("ggplot")
+import numpy
+import numpy.random
+import seaborn
+
+seaborn.set_palette("colorblind")
+seaborn.set_style('whitegrid', {"lines.linewidth": 1.0, "axes.linewidth": 1.0})
+seaborn.set_context("paper")
 
 # Display names that can't be formatted with .title()
 BENCHMARKS = {
@@ -17,11 +21,14 @@ GRID_MAJOR_X_DIVS = 10
 GRID_MINOR_Y_DIVS = 12
 GRID_MAJOR_Y_DIVS = 6
 
-TICK_FONTSIZE = 12
 SPINE_LINESTYLE = "solid"
 SPINE_LINEWIDTH = 1
-LINE_COLOUR = "#000000"
+
+LINE_COLOUR = 'k'
 LINE_WIDTH = 1
+FILL_ALPHA = 0.2
+
+TICK_FONTSIZE = 12
 TITLE_FONT_SIZE = 17
 AXIS_FONTSIZE = 14
 BASE_FONTSIZE = 13
@@ -66,19 +73,6 @@ def compute_grid_offsets(d_min, d_max, num):
     return [d_min + i * freq for i in xrange(num + 1)]
 
 
-def calculate_percentile(percentile, value, data):
-    """Data should be a 1xn matrix.
-    Use the nearest rank method.
-    calculate_percentile : (float, float, float sequence) -> float
-    """
-    data_sorted = sorted(data)
-    # Ordinal rank.
-    rank = math.ceil((percentile / 100.0) * len(data_sorted))
-    # Percentile value.
-    value = data_sorted[int(rank) - 1]
-    return value
-
-
 def _clamp_window_size(index, data_size, window_size=200):
     """Return the window of data which should be used to calculate a moving
     window percentile or average. Clamped to the 0th and (len-1)th indices
@@ -95,6 +89,29 @@ def _clamp_window_size(index, data_size, window_size=200):
     return (lh_index, rh_index)
 
 
+def bootstrap(data_array, n_resamples, alpha):
+    """ Bootstrap resample an array_like
+    """
+    index = numpy.floor(numpy.random.rand(n_resamples)*len(data_array)).astype(int)
+    bootstraps = data_array[index]
+    return numpy.percentile(bootstraps, [alpha / 2.0, 100 - (alpha / 2.0)], axis=0)
+
+
+def sliding_window_confidence(data, level, num_samples, window_size=200):
+    """Data should be a 1xn matrix.
+    """
+    rolling_cis = ([], [])  # lower, upper CI
+    alpha = 100.0 - level
+    for index, datum in enumerate(data):
+        l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
+        window = data[l_slice:r_slice]
+        assert len(window) == r_slice - l_slice
+        low, high = bootstrap(window, num_samples, alpha)
+        rolling_cis[0].append(low)
+        rolling_cis[1].append(high)
+    return rolling_cis
+
+
 def sliding_window_percentiles(data, percentiles, window_size=200):
     """Data should be a 1xn matrix.
     Returns a dictionary of:
@@ -108,12 +125,33 @@ def sliding_window_percentiles(data, percentiles, window_size=200):
         window = data[l_slice:r_slice]
         assert len(window) == r_slice - l_slice
         for percentile in percentiles:
-            value = calculate_percentile(percentile, datum, window)
+            value = numpy.percentile(window, percentile)
             pc_data[percentile].append(value)
     return pc_data
 
 
-def draw_subplot(axis, data, title, x_range, y_range, percentiles, window_size):
+def draw_subplot(axis, data, title, x_range, y_range, percentiles,
+                 level, num_samples, window_size):
+    data_narray = numpy.array(data)
+
+    # Plot the original measurements.
+    axis.plot(data_narray, label='Measurement', color=LINE_COLOUR)
+
+    # Plot sliding window percentiles.
+    pc_data = sliding_window_percentiles(data_narray, percentiles, window_size)
+    for percentile in pc_data:
+        label = r"$%d^\mathsf{th}$ percentile" % int(percentile)
+        axis.plot(pc_data[percentile], label=label)
+
+    # Plot sliding window confidence intervals.
+    cis = sliding_window_confidence(data_narray, level, num_samples, window_size)
+    iterations = numpy.array(list(xrange(len(data))))
+    axis.fill_between(iterations, cis[0], data_narray, alpha=FILL_ALPHA,
+                      facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
+    axis.fill_between(iterations, data_narray, cis[1], alpha=FILL_ALPHA,
+                      facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
+
+    # Re-style the chart.
     major_xticks = compute_grid_offsets(
         x_range[0], x_range[1], GRID_MAJOR_X_DIVS)
     minor_xticks = compute_grid_offsets(
@@ -123,20 +161,13 @@ def draw_subplot(axis, data, title, x_range, y_range, percentiles, window_size):
     minor_yticks = compute_grid_offsets(
         y_range[0], y_range[1], GRID_MINOR_Y_DIVS)
 
-    style_axis(axis, major_xticks, minor_xticks, major_yticks, minor_yticks)
+    style_axis(axis, major_xticks, minor_xticks,
+                          major_yticks, minor_yticks)
 
-    # Plot original data.
-    axis.plot(data, color=LINE_COLOUR, linewidth=LINE_WIDTH, label="Measurements")
-
-    # Plot percentiles.
-    pc_data = sliding_window_percentiles(data, percentiles, window_size)
-    for percentile in pc_data:
-        label = r"$%d^\mathsf{th}$ percentile" % int(percentile)
-        axis.plot(pc_data[percentile], label=label)
-
+    # Set title, axis labels and legend.
     axis.set_title(title, fontsize=TITLE_FONT_SIZE)
     axis.set_xlabel("Iteration", fontsize=AXIS_FONTSIZE)
     axis.set_ylabel("Time(s)", fontsize=AXIS_FONTSIZE)
     axis.set_ylim(y_range)
-    legend = axis.legend(ncol=3, fontsize='small')
+    legend = axis.legend(ncol=3, fontsize='medium')
     legend.draw_frame(False)
