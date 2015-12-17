@@ -10,7 +10,6 @@ import json
 import matplotlib
 matplotlib.use('TkAgg')
 import matplotlib.pyplot as plt
-# from matplotlib.backends.backend_pdf import PdfPages
 import os
 import os.path
 import util_graph
@@ -33,34 +32,51 @@ SUBPLOT_PARAMS = {
 }
 
 EXPORT_SIZE_INCHES = 20, 8
-
+DPI = 300
 
 def main(is_interactive, data_dcts, percentiles, window_size,
-         level, num_samples, benchmark=None):
+         level, num_samples, outfile, benchmark=None):
     """Create a new dictonary in bmark->machine->data format.
     Plot all data.
     """
-    data = dict()
-    if benchmark is not None:
-        bmark_data = dict()
-        for machine in data_dcts:
-            if benchmark in data_dcts[machine]:
-                bmark_data[machine] = data_dcts[machine][benchmark]
-        data[benchmark] = bmark_data
-        # TODO: Plot data.
-    else:
+    if is_interactive:  # Display all benchmarks on the screen.
         for machine in data_dcts:
             keys = sorted(data_dcts[machine]['data'].keys())
             for key in keys:
                 bench, vm, variant = key.split(':')
                 executions = data_dcts[machine]['data'][key]
-                if len(executions) == 0:
+                if benchmark is None and len(executions) == 0:
                     print('Skipping: %s (no executions)' % key)
-                elif len(executions[0]) == 0:
+                elif benchmark is None and len(executions[0]) == 0:
                     print('Skipping: %s (benchmark crashed)' % key)
+                elif (benchmark is not None) and key != benchmark:
+                    continue
                 else:
                     draw_plot(is_interactive, key, executions, machine,
                               percentiles, level, num_samples, window_size)
+    else:  # Generate all charts and write to a single PDF.
+        from matplotlib.backends.backend_pdf import PdfPages
+        with PdfPages(outfile) as pdf:
+            set_pdf_metadata(pdf)
+            for machine in data_dcts:
+                keys = sorted(data_dcts[machine]['data'].keys())
+                for key in keys:
+                    bench, vm, variant = key.split(':')
+                    executions = data_dcts[machine]['data'][key]
+                    if benchmark is None and len(executions) == 0:
+                        print('Skipping: %s (no executions)' % key)
+                    elif benchmark is None and len(executions[0]) == 0:
+                        print('Skipping: %s (benchmark crashed)' % key)
+                    elif (benchmark is not None) and key != benchmark:
+                        continue
+                    else:
+                        fig = draw_plot(is_interactive, key, executions,
+                                        machine, percentiles, level,
+                                        num_samples, window_size)
+                        fig.set_tight_layout(True)
+                        fig.set_size_inches(*EXPORT_SIZE_INCHES)
+                        pdf.savefig(fig, dpi=DPI, orientation='landscape')
+                        plt.close()
 
 
 def draw_plot(is_interactive, key, executions, machine_name,
@@ -112,19 +128,18 @@ def draw_plot(is_interactive, key, executions, machine_name,
         mng = plt.get_current_fig_manager()
         mng.resize(*mng.window.maxsize())
         plt.show()
+        plt.close()
+        return
     else:
-        filename = "graph__%s__2x1__%s__exec%03d__%s__%s.pdf" % \
-                   (machine_name, key.replace(":", "_"),
-                    idx, x_bounds[0], x_bounds[1])
-        fig.set_size_inches(*EXPORT_SIZE_INCHES)
-        plt.savefig(filename=filename, format='pdf', dpi=300)
-    plt.close()
+        # Return the figure to be saved in a multipage PDF.
+        # Caller MUST close plt.
+        return fig
 
 
 def set_pdf_metadata(pdf_document):
     """Set metadata fields inside a PDF document.
     """
-    info_dict = pdf_document.info_dict()
+    info_dict = pdf_document.infodict()
     info_dict['Title'] = 'Krun results'
     info_dict['Author'] = 'soft-dev.org'
     info_dict['Creator'] = 'http://github.com/softdevteam/warmup_experiment'
@@ -185,6 +200,12 @@ def create_cli_parser():
                         help=('Krun results file. This switch can be used ' +
                               'repeatedly to chart data from a number of ' +
                               'results files.'))
+    parser.add_argument('--outfile', '-o',
+                        action='store',
+                        dest='outfile',
+                        default=PDF_FILENAME,
+                        type=str,
+                        help=('Name of the PDF file to write to.'))
     parser.add_argument('--percentiles', '-p',
                         action='append',
                         dest='percentiles',
@@ -224,8 +245,15 @@ def create_cli_parser():
 
 
 if __name__ == '__main__':
-    options = create_cli_parser().parse_args()
+    import sys
+    parser = create_cli_parser()
+    options = parser.parse_args()
+    if options.interactive and (options.outfile != PDF_FILENAME):
+        parser.print_help()
+        sys.exit(1)
     plt.close()  # avoid extra blank window
+    if not options.interactive:
+        print 'Saving results to: %s' % options.outfile
     print (('Charting with sliding window size: %d, confidence level: %d ' +
             'bootstrap samples: %d and percentiles: %s') %
             (options.window_size, options.level, options.num_samples,
@@ -237,4 +265,5 @@ if __name__ == '__main__':
          options.window_size,
          options.level,
          options.num_samples,
+         options.outfile,
          benchmark=options.benchmark)
