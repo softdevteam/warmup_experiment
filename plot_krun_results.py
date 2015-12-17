@@ -157,7 +157,7 @@ def _clamp_window_size(index, data_size, window_size=200):
     of the sequence.
 
     E.g.
-    _clamp_window_size(50, 1000, 200)  == (0,    150)
+    _clamp_window_size(50, 1000, 200)  == (0,   150)
     _clamp_window_size(300, 1000, 200) == (200, 400)
     _clamp_window_size(950, 1000, 200) == (850, 1000)
     """
@@ -196,13 +196,14 @@ def sliding_window_percentiles(data, percentiles, window_size=200):
         percentile : float -> percentile values : float list
     """
     pc_data = dict()
-    for percentile in percentiles:
+    percentile_set = set(percentiles)
+    for percentile in percentile_set:
         pc_data[percentile] = list()
-    for index, datum in enumerate(data):
+    for index, _ in enumerate(data):
         l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
         window = data[l_slice:r_slice]
         assert len(window) == r_slice - l_slice
-        for percentile in percentiles:
+        for percentile in percentile_set:
             value = numpy.percentile(window, percentile)
             pc_data[percentile].append(value)
     return pc_data
@@ -380,7 +381,7 @@ def create_cli_parser():
     parser.add_argument('--percentiles', '-p',
                         action='append',
                         dest='percentiles',
-                        default=[1, 99],
+                        default=[],
                         type=int,
                         help=('Percentiles to plot. This switch can be used ' +
                               'repeatedly to chart a number of sliding ' +
