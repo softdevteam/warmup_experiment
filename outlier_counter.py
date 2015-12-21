@@ -72,6 +72,8 @@ Z_LABEL = 'Ratio of outliers in data'
 MAX_XTICKLABELS = 20
 MAX_YTICKLABELS = 20
 
+CMAP = 'GnBu_r'  # Seaborn colour map.
+
 TICK_FONTSIZE = 12
 TITLE_FONT_SIZE = 17
 AXIS_FONTSIZE = 14
@@ -231,9 +233,10 @@ def write_results_as_plot(reshaped_data, xlim, ylim, pdf_file):
     figure, axes = pyplot.subplots()
     axes = seaborn.heatmap(reshaped_data,
                            ax=axes,
-                           cmap="Blues",
+                           cmap=CMAP,
                            cbar=True,
                            linewidths=.5)
+    axes.invert_yaxis()
     # Set xticks and yticks based on the original set of results.
     # We need to do this because neither the x or y axes start at 0.
     xticks = numpy.arange(xlim[0], xlim[1] + 2, 10)
@@ -280,8 +283,10 @@ def reshape_data_for_plotting(results, total):
     # Create an array of the correct shape.
     rectangular_data = numpy.zeros(shape=(num_pc_sizes, num_w_sizes))
     # Turn outlier counts into ratios between [0.0, 1.0].
-    for w_index, window in enumerate(w_sizes):
-        for p_index, percentile in enumerate(results[window]):
+    w_sorted = sorted(w_sizes)
+    p_sorted = sorted(pcs)
+    for w_index, window in enumerate(w_sorted):
+        for p_index, percentile in enumerate(p_sorted):
             ratio = float(results[window][percentile]) / total
             rectangular_data[p_index][w_index] = ratio
     return rectangular_data, xlim, ylim
