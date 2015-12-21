@@ -305,9 +305,11 @@ def count_outliers(data, pc_min, pc_max, win_min, win_max):
         # Calculate counts.
         for window_size in xrange(win_min, win_max + 1):
             for percentile in pc_data[window_size]:
-                for index, datum in enumerate(data_narray):
-                    if datum > pc_data[window_size][percentile][index]:
-                        counts[window_size][percentile] += 1
+                percentile_array = numpy.array(pc_data[window_size][percentile])
+                # the comparison returns a boolean array
+                # the sum counts the True entries (True = 1)
+                count = (data_narray > percentile_array).sum()
+                counts[window_size][percentile] += count
     return counts
 
 
@@ -317,14 +319,14 @@ def sliding_window_percentiles(data, pc_min, pc_max, window_size=200):
         percentile : float -> percentile values : float list
     """
     pc_data = dict()
-    percentile_set = set(xrange(pc_min, pc_max + 1))
-    for percentile in percentile_set:
+    percentiles = range(pc_min, pc_max + 1)
+    for percentile in percentiles:
         pc_data[percentile] = list()
     for index, _ in enumerate(data):
         l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
         window = data[l_slice:r_slice]
-        for percentile in percentile_set:
-            value = numpy.percentile(window, percentile, interpolation='nearest')
+        values = numpy.percentile(window, percentiles, interpolation='nearest')
+        for percentile, value in zip(percentiles, values):
             pc_data[percentile].append(value)
     return pc_data
 
