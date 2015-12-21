@@ -2,7 +2,7 @@
 """
 usage: outlier_counter.py [-h] [--filename JSON_FILES] [--infile IN_FILE]
                           [--latexfile LATEX_FILE] [--jsonfile JSON_FILE]
-                          [--pdffile PDF_FILE] [--pcmin PERCENTILE_MIN]
+                          [--plotfile PLOT_FILE] [--pcmin PERCENTILE_MIN]
                           [--pcmax PERCENTILE_MAX] [--winmin WINDOW_MIN]
                           [--winmax WINDOW_MAX]
 
@@ -24,8 +24,8 @@ optional arguments:
                         Name of the LaTeX file to write to.
   --jsonfile JSON_FILE, -j JSON_FILE
                         Name of the JSON file to write to.
-  --pdffile PDF_FILE, -p PDF_FILE
-                        Name of the PDF file to write a plot of the data to.
+  --plotfile PLOT_FILE, -p PLOT_FILE
+                        Name of the file to write a plot of the data to.
   --pcmin PERCENTILE_MIN, -m PERCENTILE_MIN
                         Smallest percentile to consider.
   --pcmax PERCENTILE_MAX, -n PERCENTILE_MAX
@@ -52,7 +52,7 @@ import seaborn
 
 LATEX_FILENAME = 'outlier_counts_table.tex'
 JSON_FILENAME  = 'outlier_counts_data.json'
-PDF_FILENAME   = 'outlier_counts_plot.pdf'
+PLOT_FILENAME  = 'outlier_counts_plot.pdf'
 
 MIN_WSIZE = 2    # Minimum window size.
 MAX_WSIZE = 500  # Maximum window size.
@@ -61,7 +61,7 @@ MIN_PC = 75   # Minimum percentile.
 MAX_PC = 100  # Maximum percentile.
 
 seaborn.set_palette("colorblind")
-seaborn.set_style('whitegrid', {"lines.linewidth": 1.0, "axes.linewidth": 1.0})
+seaborn.set_style('whitegrid', {'grid' : False, 'axes.grid' : False})
 seaborn.set_context("paper")
 
 CHART_TITLE = ('Ratio of code excluded as outliers for a variety\n' +
@@ -72,7 +72,7 @@ Z_LABEL = 'Ratio of outliers in data'
 MAX_XTICKLABELS = 20
 MAX_YTICKLABELS = 20
 
-CMAP = 'GnBu_r'  # Seaborn colour map.
+CMAP = seaborn.cubehelix_palette(8, start=.5, rot=-.75, as_cmap=True)
 
 TICK_FONTSIZE = 12
 TITLE_FONT_SIZE = 17
@@ -119,7 +119,7 @@ __LATEX_FOOTER = """
 """
 
 
-def main(data_dcts, p_min, p_max, w_min, w_max, tex_file, pdf_file, json_file):
+def main(data_dcts, p_min, p_max, w_min, w_max, tex_file, plot_file, json_file):
     """Count outliers for all window size / percentile configurations.
     Save results in a JSON file.
     """
@@ -171,7 +171,7 @@ def main(data_dcts, p_min, p_max, w_min, w_max, tex_file, pdf_file, json_file):
     write_results_as_json(num_outliers, num_iterations, json_file)
     write_results_as_latex(num_outliers, num_iterations, tex_file)
     reshaped, xlim, ylim = reshape_data_for_plotting(num_outliers, num_iterations)
-    write_results_as_plot(reshaped, xlim, ylim, pdf_file)
+    write_results_as_plot(reshaped, xlim, ylim, plot_file)
     return
 
 
@@ -228,29 +228,30 @@ def write_results_as_latex(num_outliers, num_iterations, tex_file):
     return
 
 
-def write_results_as_plot(reshaped_data, xlim, ylim, pdf_file):
-    print('Writing plot to %s.' % pdf_file)
+def write_results_as_plot(reshaped_data, xlim, ylim, plot_file):
+    print('Writing plot to %s.' % plot_file)
+    # Plot the data.
     figure, axes = pyplot.subplots()
     axes = seaborn.heatmap(reshaped_data,
                            ax=axes,
                            cmap=CMAP,
                            cbar=True,
-                           linewidths=.5)
+                           linewidths=0.0,  # No space between rectangles.
+                           # Workaround to remove gridlines.
+                           # See: https://github.com/mwaskom/seaborn/issues/373
+                           # If this doesn't work save to a PNG by passing in:
+                           # --plotfile myfilename.png.
+                           rasterized=True,
+                           robust=True)
     axes.invert_yaxis()
+    x_ax = axes.get_xaxis()
+    y_ax = axes.get_yaxis()
     # Set xticks and yticks based on the original set of results.
     # We need to do this because neither the x or y axes start at 0.
     xticks = numpy.arange(xlim[0], xlim[1] + 2, 10)
-    yticks = numpy.arange(ylim[0], ylim[1] + 2, 5)
-    axes.set_xticklabels([str(tick) for tick in xticks])
+    yticks = numpy.arange(ylim[0], ylim[1] + 2, 5)[::-1]
+    axes.set_xticklabels([str(tick) for tick in xticks], rotation=90)
     axes.set_yticklabels([str(tick) for tick in yticks])
-    # Style ticks.
-    x_ax = axes.get_xaxis()
-    y_ax = axes.get_yaxis()
-    x_ax.set_ticks_position('none')
-    x_ax.set_tick_params(direction='vertical')
-    y_ax.set_ticks_position('none')
-    x_ax.set_tick_params(labelsize=TICK_FONTSIZE)
-    y_ax.set_tick_params(labelsize=TICK_FONTSIZE)
     # Set labels.
     axes.set_title(CHART_TITLE, fontsize=TITLE_FONT_SIZE)
     axes.set_xlabel(X_LABEL, fontsize=AXIS_FONTSIZE)
@@ -258,12 +259,19 @@ def write_results_as_plot(reshaped_data, xlim, ylim, pdf_file):
     # Reduce number of tick labels on both axes.
     xloc = pyplot.MaxNLocator(len(xticks), prune=None, trim=False)
     yloc = pyplot.MaxNLocator(len(yticks), prune=None, trim=False)
-    axes.xaxis.set_major_locator(xloc)
-    axes.yaxis.set_major_locator(yloc)
+    x_ax.set_major_locator(xloc)
+    y_ax.set_major_locator(yloc)
+    # Style ticks.
+    x_ax.set_ticks_position('none')
+    y_ax.set_ticks_position('none')
+    x_ax.set_tick_params(labelsize=TICK_FONTSIZE)
+    y_ax.set_tick_params(labelsize=TICK_FONTSIZE)
+    # Turn grid lines off for both axes.
+    axes.grid(False, axis='both', which='both')
     # Set-up figure for saving.
     pyplot.tight_layout(True)
     figure.set_size_inches(*EXPORT_SIZE_INCHES)
-    figure.savefig(pdf_file, dpi=figure.dpi)
+    figure.savefig(plot_file, dpi=figure.dpi)
     return
 
 
@@ -282,13 +290,12 @@ def reshape_data_for_plotting(results, total):
     ylim = (min(pcs), max(pcs))
     # Create an array of the correct shape.
     rectangular_data = numpy.zeros(shape=(num_pc_sizes, num_w_sizes))
-    # Turn outlier counts into ratios between [0.0, 1.0].
+    # Construct the rectangular array.
     w_sorted = sorted(w_sizes)
     p_sorted = sorted(pcs)
     for w_index, window in enumerate(w_sorted):
         for p_index, percentile in enumerate(p_sorted):
-            ratio = float(results[window][percentile]) / total
-            rectangular_data[p_index][w_index] = ratio
+            rectangular_data[p_index][w_index] = results[window][percentile]
     return rectangular_data, xlim, ylim
 
 
@@ -419,12 +426,12 @@ def create_cli_parser():
                         default=JSON_FILENAME,
                         type=str,
                         help=('Name of the JSON file to write to.'))
-    parser.add_argument('--pdffile', '-p',
+    parser.add_argument('--plotfile', '-p',
                         action='store',
-                        dest='pdf_file',
-                        default=PDF_FILENAME,
+                        dest='plot_file',
+                        default=PLOT_FILENAME,
                         type=str,
-                        help=('Name of the PDF file to write a ' +
+                        help=('Name of the file to write a ' +
                               'plot of the data to.'))
     parser.add_argument('--pcmin', '-m',
                         action='store',
@@ -480,7 +487,7 @@ if __name__ == '__main__':
     if options.in_file is not None:
         # Read a JSON file produced by this script and dump
         # a LaTeX file containing the data in tabular form and
-        # a plot of the data as a PDF.
+        # a plot of the data. Can be a PDF or image file.
         with open(options.in_file, 'r') as fp:
             print('Loading %s' % options.in_file)
             data = json.load(fp)
@@ -493,7 +500,7 @@ if __name__ == '__main__':
                     numeric_data[int(w_key)][int(p_key)] = data[w_key][p_key]
             write_results_as_latex(numeric_data, total_iters, options.latex_file)
             reshaped, xlim, ylim = reshape_data_for_plotting(numeric_data, total_iters)
-            write_results_as_plot(reshaped, xlim, ylim, options.pdf_file)
+            write_results_as_plot(reshaped, xlim, ylim, options.plot_file)
     else:
         # Count outliers based on a Krun results file.
         main(get_data_dictionaries(options.json_files),
@@ -502,5 +509,5 @@ if __name__ == '__main__':
              options.window_min,
              options.window_max,
              options.latex_file,
-             options.pdf_file,
+             options.plot_file,
              options.json_file)
