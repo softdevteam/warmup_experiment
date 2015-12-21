@@ -25,7 +25,7 @@ optional arguments:
   --jsonfile JSON_FILE, -j JSON_FILE
                         Name of the JSON file to write to.
   --pdffile PDF_FILE, -p PDF_FILE
-                        Name of the PDF file to write a 3d plot of the data to.
+                        Name of the PDF file to write a plot of the data to.
   --pcmin PERCENTILE_MIN, -m PERCENTILE_MIN
                         Smallest percentile to consider.
   --pcmax PERCENTILE_MAX, -n PERCENTILE_MAX
@@ -35,8 +35,6 @@ optional arguments:
   --winmax WINDOW_MAX, -x WINDOW_MAX
                         Largest window size to consider.
 """
-
-from mpl_toolkits.mplot3d import Axes3D  # Provides the 3d projection.
 
 import argparse
 import bz2
@@ -71,6 +69,8 @@ CHART_TITLE = ('Ratio of code excluded as outliers for a variety\n' +
 X_LABEL = 'Window size'
 Y_LABEL = 'Percentile'
 Z_LABEL = 'Ratio of outliers in data'
+MAX_XTICKLABELS = 20
+MAX_YTICKLABELS = 20
 
 TICK_FONTSIZE = 12
 TITLE_FONT_SIZE = 17
@@ -168,8 +168,8 @@ def main(data_dcts, p_min, p_max, w_min, w_max, tex_file, pdf_file, json_file):
     # Write out results.
     write_results_as_json(num_outliers, num_iterations, json_file)
     write_results_as_latex(num_outliers, num_iterations, tex_file)
-    xs, ys, zs = reshape_data_for_plotting(num_outliers, num_iterations)
-    write_results_as_plot(xs, ys, zs, pdf_file)
+    reshaped, xlim, ylim = reshape_data_for_plotting(num_outliers, num_iterations)
+    write_results_as_plot(reshaped, xlim, ylim, pdf_file)
     return
 
 
@@ -226,35 +226,37 @@ def write_results_as_latex(num_outliers, num_iterations, tex_file):
     return
 
 
-def write_results_as_plot(xs, ys, zs, pdf_file):
+def write_results_as_plot(reshaped_data, xlim, ylim, pdf_file):
     print('Writing plot to %s.' % pdf_file)
-    figure = pyplot.figure()
-    axes = figure.gca(projection='3d')
-    surface = axes.plot_surface(xs, ys, zs,
-                                rstride=1,
-                                cstride=1,
-                                cmap=matplotlib.cm.coolwarm,
-                                linewidth=0,
-                                antialiased=True)
-    axes.set_zlim(0.0, 0.5)
-    axes.zaxis.set_major_locator(matplotlib.ticker.LinearLocator(10))
-    axes.zaxis.set_major_formatter(matplotlib.ticker.FormatStrFormatter('%.02f'))
-    figure.colorbar(surface, shrink=0.5, aspect=5)
+    figure, axes = pyplot.subplots()
+    axes = seaborn.heatmap(reshaped_data,
+                           ax=axes,
+                           cmap="Blues",
+                           cbar=True,
+                           linewidths=.5)
+    # Set xticks and yticks based on the original set of results.
+    # We need to do this because neither the x or y axes start at 0.
+    xticks = numpy.arange(xlim[0], xlim[1] + 2, 10)
+    yticks = numpy.arange(ylim[0], ylim[1] + 2, 5)
+    axes.set_xticklabels([str(tick) for tick in xticks])
+    axes.set_yticklabels([str(tick) for tick in yticks])
     # Style ticks.
     x_ax = axes.get_xaxis()
     y_ax = axes.get_yaxis()
-    z_ax = axes.zaxis
     x_ax.set_ticks_position('none')
+    x_ax.set_tick_params(direction='vertical')
     y_ax.set_ticks_position('none')
-    z_ax.set_ticks_position('none')
     x_ax.set_tick_params(labelsize=TICK_FONTSIZE)
     y_ax.set_tick_params(labelsize=TICK_FONTSIZE)
-    z_ax.set_tick_params(labelsize=TICK_FONTSIZE)
     # Set labels.
     axes.set_title(CHART_TITLE, fontsize=TITLE_FONT_SIZE)
     axes.set_xlabel(X_LABEL, fontsize=AXIS_FONTSIZE)
     axes.set_ylabel(Y_LABEL, fontsize=AXIS_FONTSIZE)
-    axes.set_zlabel(Z_LABEL, fontsize=AXIS_FONTSIZE)
+    # Reduce number of tick labels on both axes.
+    xloc = pyplot.MaxNLocator(len(xticks), prune=None, trim=False)
+    yloc = pyplot.MaxNLocator(len(yticks), prune=None, trim=False)
+    axes.xaxis.set_major_locator(xloc)
+    axes.yaxis.set_major_locator(yloc)
     # Set-up figure for saving.
     pyplot.tight_layout(True)
     figure.set_size_inches(*EXPORT_SIZE_INCHES)
@@ -267,21 +269,22 @@ def reshape_data_for_plotting(results, total):
     """
     if 'TOTAL_ITERATIONS' in results.keys():
         del results['TOTAL_ITERATIONS']
-    # Window sizes.
+    # How many window sizes and percentiles did we try?
     w_sizes = results.keys()
-    xs = numpy.arange(min(w_sizes), max(w_sizes) + 1, 1)
-    # Percentiles.
+    num_w_sizes = max(w_sizes) + 1 - min(w_sizes)
     pcs = results[min(w_sizes)].keys()
-    ys = numpy.arange(min(pcs), max(pcs) + 1, 1)
-    # Reshape for plotting.
-    xs, ys = numpy.meshgrid(xs, ys)
-    # Turn outlier counts into rations between [0.0, 1.0].
-    zs = numpy.zeros(shape=xs.shape)
+    num_pc_sizes = max(pcs) + 1 - min(pcs)
+    # Find the x and y limits to pass back for plotting.
+    xlim = (min(w_sizes), max(w_sizes))
+    ylim = (min(pcs), max(pcs))
+    # Create an array of the correct shape.
+    rectangular_data = numpy.zeros(shape=(num_pc_sizes, num_w_sizes))
+    # Turn outlier counts into ratios between [0.0, 1.0].
     for w_index, window in enumerate(w_sizes):
         for p_index, percentile in enumerate(results[window]):
             ratio = float(results[window][percentile]) / total
-            zs[p_index][w_index] = ratio
-    return xs, ys, zs
+            rectangular_data[p_index][w_index] = ratio
+    return rectangular_data, xlim, ylim
 
 
 def count_outliers(data, pc_min, pc_max, win_min, win_max):
@@ -415,7 +418,7 @@ def create_cli_parser():
                         default=PDF_FILENAME,
                         type=str,
                         help=('Name of the PDF file to write a ' +
-                              '3d plot of the data to.'))
+                              'plot of the data to.'))
     parser.add_argument('--pcmin', '-m',
                         action='store',
                         dest='percentile_min',
@@ -447,10 +450,12 @@ if __name__ == '__main__':
     import sys
     parser = create_cli_parser()
     options = parser.parse_args()
-    if options.in_file is None and len(options.json_file) == 0:
+    if options.in_file is None and len(options.json_files) == 0:
+        print('Need EITHER a Krun results file or outlier data.')
         print(parser.print_help())
         sys.exit(1)
-    if options.in_file is not None and  len(options.json_file) > 0:
+    if options.in_file is not None and len(options.json_files) > 0:
+        print('Cannot pass in BOTH a Krun results file and outlier data')
         print(parser.print_help())
         sys.exit(1)
     if options.percentile_min < 1:
@@ -468,8 +473,9 @@ if __name__ == '__main__':
     if options.in_file is not None:
         # Read a JSON file produced by this script and dump
         # a LaTeX file containing the data in tabular form and
-        # a 3d plot of the data as a PDF.
+        # a plot of the data as a PDF.
         with open(options.in_file, 'r') as fp:
+            print('Loading %s' % options.in_file)
             data = json.load(fp)
             total_iters = data['TOTAL_ITERATIONS']
             del data['TOTAL_ITERATIONS']
@@ -479,8 +485,8 @@ if __name__ == '__main__':
                 for p_key in data[w_key]:
                     numeric_data[int(w_key)][int(p_key)] = data[w_key][p_key]
             write_results_as_latex(numeric_data, total_iters, options.latex_file)
-            xs, ys, zs = reshape_data_for_plotting(numeric_data, total_iters)
-            write_results_as_plot(xs, ys, zs, options.pdf_file)
+            reshaped, xlim, ylim = reshape_data_for_plotting(numeric_data, total_iters)
+            write_results_as_plot(reshaped, xlim, ylim, options.pdf_file)
     else:
         # Count outliers based on a Krun results file.
         main(get_data_dictionaries(options.json_files),
