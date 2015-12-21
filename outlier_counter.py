@@ -321,7 +321,7 @@ def sliding_window_percentiles(data, pc_min, pc_max, window_size=200):
         l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
         window = data[l_slice:r_slice]
         for percentile in percentile_set:
-            value = numpy.percentile(window, percentile)
+            value = numpy.percentile(window, percentile, interpolation='nearest')
             pc_data[percentile].append(value)
     return pc_data
 
