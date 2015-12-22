@@ -248,10 +248,12 @@ def write_results_as_plot(reshaped_data, xlim, ylim, plot_file):
     y_ax = axes.get_yaxis()
     # Set xticks and yticks based on the original set of results.
     # We need to do this because neither the x or y axes start at 0.
-    xticks = numpy.arange(xlim[0], xlim[1] + 2, 10)
-    yticks = numpy.arange(ylim[0], ylim[1] + 2, 5)[::-1]
-    axes.set_xticklabels([str(tick) for tick in xticks], rotation=90)
-    axes.set_yticklabels([str(tick) for tick in yticks])
+    xticks = numpy.arange(xlim[0], xlim[1] + 1, 10)
+    yticks = numpy.arange(ylim[0], ylim[1] + 1, 5)[::-1]
+    axes.set_xticklabels([str(tick) for tick in xticks],
+                         rotation=90, horizontalalignment='center')
+    axes.set_yticklabels([str(tick) for tick in yticks],
+                         verticalalignment='top')
     # Set labels.
     axes.set_title(CHART_TITLE, fontsize=TITLE_FONT_SIZE)
     axes.set_xlabel(X_LABEL, fontsize=AXIS_FONTSIZE)
