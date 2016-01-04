@@ -54,7 +54,7 @@ LATEX_FILENAME = 'outlier_counts_table.tex'
 JSON_FILENAME  = 'outlier_counts_data.json'
 PLOT_FILENAME  = 'outlier_counts_plot.pdf'
 
-MIN_WSIZE = 2    # Minimum window size.
+MIN_WSIZE = 100  # Minimum window size.
 MAX_WSIZE = 500  # Maximum window size.
 
 MIN_PC = 75   # Minimum percentile.
