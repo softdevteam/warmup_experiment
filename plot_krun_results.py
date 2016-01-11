@@ -233,12 +233,13 @@ def draw_subplot(axis, data, title, x_range, y_range, percentiles,
         axis.plot(pc_data[percentile], label=label)
 
     # Plot sliding window confidence intervals.
-    cis = sliding_window_confidence(data_narray, level, num_samples, window_size)
-    iterations = numpy.array(list(xrange(len(data))))
-    axis.fill_between(iterations, cis[0], data_narray, alpha=FILL_ALPHA,
-                      facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
-    axis.fill_between(iterations, data_narray, cis[1], alpha=FILL_ALPHA,
-                      facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
+    if level > 0:
+        cis = sliding_window_confidence(data_narray, level, num_samples, window_size)
+        iterations = numpy.array(list(xrange(len(data))))
+        axis.fill_between(iterations, cis[0], data_narray, alpha=FILL_ALPHA,
+                          facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
+        axis.fill_between(iterations, data_narray, cis[1], alpha=FILL_ALPHA,
+                          facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
 
     # Re-style the chart.
     major_xticks = compute_grid_offsets(
@@ -418,7 +419,7 @@ def create_cli_parser():
                         dest='level',
                         default=99.0,
                         type=float,
-                        help='Level of confidence.')
+                        help='Level of confidence. Set to -1 to remove CIs.')
     parser.add_argument('--samples', '-s',
                         action='store',
                         dest='num_samples',
