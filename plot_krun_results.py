@@ -76,7 +76,7 @@ DPI = 300
 
 
 def main(is_interactive, data_dcts, percentiles, window_size,
-         level, num_samples, outfile, benchmark=None):
+         level, num_samples, outfile, xlimits, benchmark=None):
     """Create a new dictionary in bmark->machine->data format.
     Plot all data.
     """
@@ -94,7 +94,8 @@ def main(is_interactive, data_dcts, percentiles, window_size,
                     continue
                 else:
                     draw_page(is_interactive, key, executions, machine,
-                              percentiles, level, num_samples, window_size)
+                              percentiles, level, num_samples, window_size,
+                              xlimits)
     else:  # Generate all charts and write to a single PDF.
         from matplotlib.backends.backend_pdf import PdfPages
         with PdfPages(outfile) as pdf:
@@ -118,7 +119,8 @@ def main(is_interactive, data_dcts, percentiles, window_size,
                                                                percentiles,
                                                                level,
                                                                num_samples,
-                                                               window_size)
+                                                               window_size,
+                                                               xlimits)
                         fig.set_size_inches(*export_size)
                         pdf.savefig(fig,
                                     dpi=fig.dpi, orientation='landscape',
@@ -264,7 +266,7 @@ def draw_subplot(axis, data, title, x_range, y_range, percentiles,
 
 
 def draw_page(is_interactive, key, executions, machine_name,
-              percentiles, level, num_samples, window_size):
+              percentiles, level, num_samples, window_size, xlimits):
     """Plot a single benchmark (may have been executed on multiple machines).
     """
     print('Plotting benchmark: %s...' % key)
@@ -279,10 +281,20 @@ def draw_page(is_interactive, key, executions, machine_name,
               (len(executions), n_rows, n_cols))
 
     # find the min and max y values across all plots for this view.
+    if xlimits is None:
+        xlimits_start = 0
+        xlimits_stop = len(executions[0])  # assume all execs are the same length
+    else:
+        try:
+            xlimits_start, xlimits_stop = [int(x) for x in xlimits.split(",")]
+        except ValueError:
+            print("invalid xlimits pair")
+            sys.exit(1)
+
     y_min, y_max = float('inf'), float('-inf')
     for execution in executions:
-        y_min = min(min(execution), y_min)
-        y_max = max(max(execution), y_max)
+        y_min = min(min(execution[xlimits_start:xlimits_stop]), y_min)
+        y_max = max(max(execution[xlimits_start:xlimits_stop]), y_max)
 
     # Allow 2% pad either side
     rng = y_max - y_min
@@ -298,7 +310,7 @@ def draw_page(is_interactive, key, executions, machine_name,
         title = '%s, Execution #%d' % (machine_name.title(), index + 1)
         axis = axes[row, col]
         axis.ticklabel_format(useOffset=False)
-        x_bounds = [0, len(data)]
+        x_bounds = [xlimits_start, xlimits_stop]
         axis.set_xlim(x_bounds)
         draw_subplot(axis, data, title, x_bounds, [y_min, y_max],
                      percentiles, level, num_samples, window_size)
@@ -435,6 +447,11 @@ def create_cli_parser():
                         help=('Only draw charts for a specific benchmark/' +
                               'vm/variant triplet. ' +
                               'e.g. binarytrees:Hotspot:default-java'))
+    parser.add_argument('--xlimits', '-x',
+                        help=("Specify X-axis limits as a comma separated pair "
+                              "'start,end'. Samples start from 0. e.g. "
+                              "'-x 100,130' will show samples in the range "
+                              "100 to 130."))
     return parser
 
 
@@ -448,9 +465,9 @@ if __name__ == '__main__':
     plt.close()  # avoid extra blank window
     if not options.interactive:
         print 'Saving results to: %s' % options.outfile
-    print (('Charting with sliding window size: %d, confidence level: %d ' +
+    print (('Charting with sliding window size: %d, xlimits: %s, confidence level: %d ' +
             'bootstrap samples: %d and percentiles: %s') %
-            (options.window_size, options.level, options.num_samples,
+            (options.window_size, options.xlimits, options.level, options.num_samples,
              " ".join([str(pc) for pc in options.percentiles])))
     float_percentiles = [float(pc) for pc in options.percentiles]
     main(options.interactive,
@@ -460,4 +477,5 @@ if __name__ == '__main__':
          options.level,
          options.num_samples,
          options.outfile,
+         options.xlimits,
          benchmark=options.benchmark)
