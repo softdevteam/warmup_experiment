@@ -275,11 +275,11 @@ def draw_page(is_interactive, key, executions, machine_name,
     if single_exec is not None:
         executions = [executions[single_exec]]
 
-    if len(executions) > 2:
-        n_cols = MAX_SUBPLOTS_PER_ROW
-        n_rows = int(math.ceil(float(len(executions)) / MAX_SUBPLOTS_PER_ROW))
-    else:
-        n_cols, n_rows = len(executions), 1
+    n_execs = len(executions)
+
+    n_rows = int(math.ceil(float(len(executions)) / MAX_SUBPLOTS_PER_ROW))
+    n_cols = min(MAX_SUBPLOTS_PER_ROW, n_execs)
+
     if not is_interactive:
         print('On this page, %g plots will be arranged in %g rows and %g columns.' %
               (len(executions), n_rows, n_cols))
@@ -314,7 +314,7 @@ def draw_page(is_interactive, key, executions, machine_name,
     bench_display = BENCHMARKS.get(key_elems[0], key_elems[0].title())
 
     index, row, col = 0, 0, 0
-    while index < len(executions):
+    while index < n_execs:
         data = executions[index]
 
         actual_index = index + 1
