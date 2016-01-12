@@ -261,8 +261,9 @@ def draw_subplot(axis, data, title, x_range, y_range, percentiles,
     axis.set_xlabel("Iteration", fontsize=AXIS_FONTSIZE)
     axis.set_ylabel("Time(s)", fontsize=AXIS_FONTSIZE)
     axis.set_ylim(y_range)
-    legend = axis.legend(ncol=3, fontsize='medium')
-    legend.draw_frame(False)
+    if len(percentiles) > 0:
+        legend = axis.legend(ncol=3, fontsize='medium')
+        legend.draw_frame(False)
 
 
 def draw_page(is_interactive, key, executions, machine_name,
