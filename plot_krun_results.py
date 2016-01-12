@@ -321,7 +321,7 @@ def draw_page(is_interactive, key, executions, machine_name,
         if single_exec:
             actual_index = single_exec + 1
 
-        title = '%s, %s, %s, Exec #%d' % (
+        title = '%s, %s, %s, Process execution #%d' % (
             bench_display, key_elems[1], machine_name.title(), actual_index)
         axis = axes[row, col]
         axis.ticklabel_format(useOffset=False)
@@ -462,7 +462,7 @@ def create_cli_parser():
                               "100 to 130."))
     parser.add_argument('--single-exec', '-e',
                         type=int,
-                        help=("Emit only a single execution. "
+                        help=("Emit a graph for a single process execution. "
                               "e.g. '-e 0' emits only the first."))
     return parser
 
