@@ -131,6 +131,8 @@ def main(is_interactive, data_dcts, percentiles, window_size,
                                                                level,
                                                                num_samples,
                                                                window_size,
+                                                               xlimits,
+                                                               single_exec,
                                                                outliers)
                         fig.set_size_inches(*export_size)
                         pdf.savefig(fig,
@@ -309,12 +311,10 @@ def draw_page(is_interactive, key, executions, machine_name,
         except ValueError:
             print("invalid xlimits pair")
             sys.exit(1)
-
     y_min, y_max = float('inf'), float('-inf')
     for execution in executions:
         y_min = min(min(execution[xlimits_start:xlimits_stop]), y_min)
         y_max = max(max(execution[xlimits_start:xlimits_stop]), y_max)
-
     # Allow 2% pad either side
     rng = y_max - y_min
     adj = rng * 0.02
@@ -322,7 +322,6 @@ def draw_page(is_interactive, key, executions, machine_name,
     y_max += adj
 
     fig, axes = plt.subplots(n_rows, n_cols, squeeze=False)
-
     key_elems = key.split(':')
     assert len(key_elems) == 3, \
             'Malformed Krun results file: bad benchmark name: %s' % key
@@ -371,7 +370,7 @@ def draw_page(is_interactive, key, executions, machine_name,
         # Caller MUST close plt.
         export_size = (EXPORT_SIZE_INCHES[0] * n_cols,
                        EXPORT_SIZE_INCHES[1] * n_rows)
-        return fig, export_size
+        return fig, suptitle, export_size
 
 
 def set_pdf_metadata(pdf_document):
@@ -480,6 +479,10 @@ def create_cli_parser():
                               'vm/variant triplet. ' +
                               'e.g. binarytrees:Hotspot:default-java'))
     parser.add_argument('--xlimits', '-x',
+                        action='store',
+                        dest='xlimits',
+                        default=None,
+                        type=str,
                         help=("Specify X-axis limits as a comma separated pair "
                               "'start,end'. Samples start from 0. e.g. "
                               "'-x 100,130' will show samples in the range "
