@@ -55,6 +55,8 @@ def find_outliers(data, window_size):
         five_sigma = 5 * numpy.std(window)
         if datum > (mean + five_sigma):
             outliers.append(index)
+        elif datum < (mean - five_sigma):
+            outliers.append(index)
     return outliers
 
 
