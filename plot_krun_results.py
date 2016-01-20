@@ -60,6 +60,8 @@ LINE_WIDTH = 1
 FILL_ALPHA = 0.2
 
 OUTLIER_MARKER = 'ro'
+UNIQUE_MARKER = 'bo'
+COMMON_MARKER = 'go'
 
 TICK_FONTSIZE = 12
 TITLE_FONT_SIZE = 17
@@ -78,7 +80,8 @@ DPI = 300
 
 
 def main(is_interactive, data_dcts, window_size, outfile, xlimits, single_exec,
-         with_outliers, benchmark=None):
+         with_outliers, unique_outliers, mean=False, sigma=False,
+         benchmark=None):
     """Create a new dictionary in bmark->machine->data format.
     Plot all data.
     """
@@ -99,8 +102,14 @@ def main(is_interactive, data_dcts, window_size, outfile, xlimits, single_exec,
                         outliers = data_dcts[machine]['outliers'][key]
                     else:
                         outliers = None
+                    if unique_outliers:
+                        unique = data_dcts[machine]['unique_outliers'][key]
+                        common = data_dcts[machine]['common_outliers'][key]
+                    else:
+                        unique, common = None, None
                     draw_page(is_interactive, key, executions, machine,
-                              window_size, xlimits, single_exec, outliers)
+                              window_size, xlimits, single_exec, outliers,
+                              unique, common, mean, sigma)
     else:  # Generate all charts and write to a single PDF.
         from matplotlib.backends.backend_pdf import PdfPages
         with PdfPages(outfile) as pdf:
@@ -121,6 +130,11 @@ def main(is_interactive, data_dcts, window_size, outfile, xlimits, single_exec,
                             outliers = data_dcts[machine]['outliers'][key]
                         else:
                             outliers = None
+                        if unique_outliers:
+                            unique = data_dcts[machine]['unique_outliers'][key]
+                            common = data_dcts[machine]['common_outliers'][key]
+                        else:
+                            unique, common = None, None
                         fig, suptitle, export_size = draw_page(is_interactive,
                                                                key,
                                                                executions,
@@ -128,7 +142,11 @@ def main(is_interactive, data_dcts, window_size, outfile, xlimits, single_exec,
                                                                window_size,
                                                                xlimits,
                                                                single_exec,
-                                                               outliers)
+                                                               outliers,
+                                                               unique,
+                                                               common,
+                                                               mean,
+                                                               sigma)
                         fig.set_size_inches(*export_size)
                         pdf.savefig(fig,
                                     dpi=fig.dpi, orientation='landscape',
@@ -186,7 +204,8 @@ def _clamp_window_size(index, data_size, window_size=200):
     return (lh_index, rh_index)
 
 
-def draw_subplot(axis, data, title, x_range, y_range, window_size, outliers):
+def draw_subplot(axis, data, title, x_range, y_range, window_size, outliers,
+                 unique, common, mean, sigma):
     data_narray = numpy.array(data)
 
     # Plot the original measurements.
@@ -195,6 +214,33 @@ def draw_subplot(axis, data, title, x_range, y_range, window_size, outliers):
     # If there are outliers, highlight them.
     if outliers is not None:
         axis.plot(outliers, data_narray[outliers], OUTLIER_MARKER, label='Outliers')
+    if unique is not None:
+        axis.plot(unique, data_narray[unique], UNIQUE_MARKER,
+                  label='Unique outliers')
+    if common is not None:
+        axis.plot(common, data_narray[common], COMMON_MARKER,
+                  label='Common outliers')
+
+    # Draw a rolling mean (optionally).
+    if mean:
+        means = list()
+        sigmas = (list(), list())
+        for index, datum in enumerate(data):
+            l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
+            window = data[l_slice:r_slice]
+            means.append(numpy.mean(window))
+            if sigma:
+                five_sigma = 5 * numpy.std(window)
+                sigmas[0].append(means[index] - five_sigma)
+                sigmas[1].append(means[index] + five_sigma)
+        axis.plot(data_narray, label='Mean')
+        # Fill between 5-sigmas.
+        if sigma:
+            iterations = numpy.array(list(xrange(len(data))))
+            axis.fill_between(iterations, sigmas[0], means, alpha=FILL_ALPHA,
+                              facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
+            axis.fill_between(iterations, means, sigmas[1], alpha=FILL_ALPHA,
+                              facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
 
     # Re-style the chart.
     major_xticks = compute_grid_offsets(
@@ -215,12 +261,19 @@ def draw_subplot(axis, data, title, x_range, y_range, window_size, outliers):
     axis.set_ylabel("Time(s)", fontsize=AXIS_FONTSIZE)
     axis.set_ylim(y_range)
 
-    legend = axis.legend(ncol=3, fontsize='medium')
+    handles, _ = axis.get_legend_handles_labels()
+    if sigma:
+        fill_patch = matplotlib.patches.Patch(color=LINE_COLOUR,
+                                              alpha=FILL_ALPHA,
+                                              label='5$\sigma$')
+        handles.append(fill_patch)
+    legend = axis.legend(ncol=3, fontsize='medium', handles=handles)
     legend.draw_frame(False)
 
 
 def draw_page(is_interactive, key, executions, machine_name,
-              window_size, xlimits, single_exec, outliers):
+              window_size, xlimits, single_exec, outliers,
+              unique, common, mean, sigma):
     """Plot a single benchmark (may have been executed on multiple machines).
     """
     print('Plotting benchmark: %s...' % key)
@@ -237,10 +290,10 @@ def draw_page(is_interactive, key, executions, machine_name,
         print('On this page, %g plots will be arranged in %g rows and %g columns.' %
               (len(executions), n_rows, n_cols))
 
-    # find the min and max y values across all plots for this view.
+    # Find the min and max y values across all plots for this view.
     if xlimits is None:
         xlimits_start = 0
-        xlimits_stop = len(executions[0])  # assume all execs are the same length
+        xlimits_stop = len(executions[0])  # Assume all execs are the same length
     else:
         try:
             xlimits_start, xlimits_stop = [int(x) for x in xlimits.split(",")]
@@ -267,6 +320,8 @@ def draw_page(is_interactive, key, executions, machine_name,
     while index < n_execs:
         data = executions[index]
         outliers_exec = outliers[index] if outliers is not None else None
+        unique_exec = unique[index] if unique is not None else None
+        common_exec = common[index] if common is not None else None
 
         actual_index = index + 1
         if single_exec:
@@ -278,8 +333,8 @@ def draw_page(is_interactive, key, executions, machine_name,
         axis.ticklabel_format(useOffset=False)
         x_bounds = [xlimits_start, xlimits_stop]
         axis.set_xlim(x_bounds)
-        draw_subplot(axis, data, title, x_bounds, [y_min, y_max],
-                     window_size, outliers_exec)
+        draw_subplot(axis, data, title, x_bounds, [y_min, y_max], window_size,
+                     outliers_exec, unique_exec, common_exec, mean, sigma)
         col += 1
         if col == MAX_SUBPLOTS_PER_ROW:
             col = 0
@@ -355,7 +410,7 @@ def create_cli_parser():
     description = (('Plot data from Krun results file(s).' +
                     '\nExample usage:\n\n$ python %s -f results1.json.bz2\n' +
                     '$ python %s -i -f results1.json.bz2 -f results2.json.bz2' +
-                    ' --window 250 -l 99 -s 100000 -p 99 -p 95 -p 90\n' +
+                    ' --window 250 --mean --sigma --with-outliers\n' +
                     '$ python %s -b  binarytrees:Hotspot:default-java') %
                    (script, script, script))
     parser = argparse.ArgumentParser(description)
@@ -405,12 +460,29 @@ def create_cli_parser():
                         type=int,
                         help=("Emit a graph for a single process execution. "
                               "e.g. '-e 0' emits only the first."))
-    parser.add_argument('--with_outliers',
+    parser.add_argument('--mean', '-m',
+                        action='store_true',
+                        dest='mean',
+                        default=False,
+                        help=('Draw a rolling mean.'))
+    parser.add_argument('--sigma', '-s',
+                        action='store_true',
+                        dest='sigma',
+                        default=False,
+                        help=('Draw 5-sigma interval around the rolling mean.'))
+    parser.add_argument('--with-outliers',
                         action='store_true',
                         dest='outliers',
                         default=False,
                         help=('Annotate outliers. Only use this if your Krun' +
                               ' results file contains outlier information.'))
+    parser.add_argument('--with-unique-outliers',
+                        action='store_true',
+                        dest='unique_outliers',
+                        default=False,
+                        help=('Annotate outliers common to multiple ' +
+                              'executions and those unique to single ' +
+                              'executions differently.'))
     return parser
 
 
@@ -434,4 +506,7 @@ if __name__ == '__main__':
          options.xlimits,
          options.single_exec,
          options.outliers,
+         options.unique_outliers,
+         mean=options.mean,
+         sigma=options.sigma,
          benchmark=options.benchmark)
