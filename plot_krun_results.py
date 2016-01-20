@@ -215,11 +215,13 @@ def draw_subplot(axis, data, title, x_range, y_range, window_size, outliers,
     if outliers is not None:
         axis.plot(outliers, data_narray[outliers], OUTLIER_MARKER, label='Outliers')
     if unique is not None:
+        pc_unique = float(len(unique)) / float(len(data_narray)) * 100.0
         axis.plot(unique, data_narray[unique], UNIQUE_MARKER,
-                  label='Unique outliers')
+                  label=('Unique outliers (${%.2f}\\%%$)' % pc_unique))
     if common is not None:
+        pc_common = float(len(common)) / float(len(data_narray)) * 100.0
         axis.plot(common, data_narray[common], COMMON_MARKER,
-                  label='Common outliers')
+                  label=('Common outliers (${%.2f}\\%%$)' % pc_common))
 
     # Draw a rolling mean (optionally).
     if mean:
