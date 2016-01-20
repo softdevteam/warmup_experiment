@@ -77,8 +77,7 @@ EXPORT_SIZE_INCHES = 10, 8  # Based on 1 chart per page.
 DPI = 300
 
 
-def main(is_interactive, data_dcts, percentiles, window_size,
-         level, num_samples, outfile, xlimits, single_exec,
+def main(is_interactive, data_dcts, window_size, outfile, xlimits, single_exec,
          with_outliers, benchmark=None):
     """Create a new dictionary in bmark->machine->data format.
     Plot all data.
@@ -101,8 +100,7 @@ def main(is_interactive, data_dcts, percentiles, window_size,
                     else:
                         outliers = None
                     draw_page(is_interactive, key, executions, machine,
-                              percentiles, level, num_samples, window_size,
-                              xlimits, single_exec, outliers)
+                              window_size, xlimits, single_exec, outliers)
     else:  # Generate all charts and write to a single PDF.
         from matplotlib.backends.backend_pdf import PdfPages
         with PdfPages(outfile) as pdf:
@@ -127,9 +125,6 @@ def main(is_interactive, data_dcts, percentiles, window_size,
                                                                key,
                                                                executions,
                                                                machine,
-                                                               percentiles,
-                                                               level,
-                                                               num_samples,
                                                                window_size,
                                                                xlimits,
                                                                single_exec,
@@ -191,50 +186,7 @@ def _clamp_window_size(index, data_size, window_size=200):
     return (lh_index, rh_index)
 
 
-def bootstrap(data_array, n_resamples, alpha):
-    """ Bootstrap resample an array_like
-    """
-    index = numpy.floor(numpy.random.rand(n_resamples)*len(data_array)).astype(int)
-    bootstraps = data_array[index]
-    return numpy.percentile(bootstraps, [alpha / 2.0, 100 - (alpha / 2.0)], axis=0)
-
-
-def sliding_window_confidence(data, level, num_samples, window_size=200):
-    """Data should be a 1xn matrix.
-    """
-    rolling_cis = ([], [])  # lower, upper CI
-    alpha = 100.0 - level
-    for index, datum in enumerate(data):
-        l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
-        window = data[l_slice:r_slice]
-        assert len(window) == r_slice - l_slice
-        low, high = bootstrap(window, num_samples, alpha)
-        rolling_cis[0].append(low)
-        rolling_cis[1].append(high)
-    return rolling_cis
-
-
-def sliding_window_percentiles(data, percentiles, window_size=200):
-    """Data should be a 1xn matrix.
-    Returns a dictionary of:
-        percentile : float -> percentile values : float list
-    """
-    pc_data = dict()
-    percentile_set = set(percentiles)
-    for percentile in percentile_set:
-        pc_data[percentile] = list()
-    for index, _ in enumerate(data):
-        l_slice, r_slice = _clamp_window_size(index, len(data), window_size)
-        window = data[l_slice:r_slice]
-        assert len(window) == r_slice - l_slice
-        for percentile in percentile_set:
-            value = numpy.percentile(window, percentile)
-            pc_data[percentile].append(value)
-    return pc_data
-
-
-def draw_subplot(axis, data, title, x_range, y_range, percentiles,
-                 level, num_samples, window_size, outliers):
+def draw_subplot(axis, data, title, x_range, y_range, window_size, outliers):
     data_narray = numpy.array(data)
 
     # Plot the original measurements.
@@ -243,21 +195,6 @@ def draw_subplot(axis, data, title, x_range, y_range, percentiles,
     # If there are outliers, highlight them.
     if outliers is not None:
         axis.plot(outliers, data_narray[outliers], OUTLIER_MARKER, label='Outliers')
-
-    # Plot sliding window percentiles.
-    pc_data = sliding_window_percentiles(data_narray, percentiles, window_size)
-    for percentile in pc_data:
-        label = r"$%d^\mathsf{th}$ percentile" % int(percentile)
-        axis.plot(pc_data[percentile], label=label)
-
-    # Plot sliding window confidence intervals.
-    if level > 0:
-        cis = sliding_window_confidence(data_narray, level, num_samples, window_size)
-        iterations = numpy.array(list(xrange(len(data))))
-        axis.fill_between(iterations, cis[0], data_narray, alpha=FILL_ALPHA,
-                          facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
-        axis.fill_between(iterations, data_narray, cis[1], alpha=FILL_ALPHA,
-                          facecolor=LINE_COLOUR, edgecolor=LINE_COLOUR)
 
     # Re-style the chart.
     major_xticks = compute_grid_offsets(
@@ -277,14 +214,13 @@ def draw_subplot(axis, data, title, x_range, y_range, percentiles,
     axis.set_xlabel("Iteration", fontsize=AXIS_FONTSIZE)
     axis.set_ylabel("Time(s)", fontsize=AXIS_FONTSIZE)
     axis.set_ylim(y_range)
-    if len(percentiles) > 0:
-        legend = axis.legend(ncol=3, fontsize='medium')
-        legend.draw_frame(False)
+
+    legend = axis.legend(ncol=3, fontsize='medium')
+    legend.draw_frame(False)
 
 
 def draw_page(is_interactive, key, executions, machine_name,
-              percentiles, level, num_samples, window_size, xlimits,
-              single_exec, outliers):
+              window_size, xlimits, single_exec, outliers):
     """Plot a single benchmark (may have been executed on multiple machines).
     """
     print('Plotting benchmark: %s...' % key)
@@ -343,8 +279,7 @@ def draw_page(is_interactive, key, executions, machine_name,
         x_bounds = [xlimits_start, xlimits_stop]
         axis.set_xlim(x_bounds)
         draw_subplot(axis, data, title, x_bounds, [y_min, y_max],
-                     percentiles, level, num_samples, window_size,
-                     outliers_exec)
+                     window_size, outliers_exec)
         col += 1
         if col == MAX_SUBPLOTS_PER_ROW:
             col = 0
@@ -443,33 +378,12 @@ def create_cli_parser():
                         default=PDF_FILENAME,
                         type=str,
                         help=('Name of the PDF file to write to.'))
-    parser.add_argument('--percentiles', '-p',
-                        action='append',
-                        dest='percentiles',
-                        default=[],
-                        type=int,
-                        help=('Percentiles to plot. This switch can be used ' +
-                              'repeatedly to chart a number of sliding ' +
-                              'window percentiles.'))
     parser.add_argument('--window', '-w',
                         action='store',
                         dest='window_size',
                         default=200,
                         type=int,
                         help='Size of the sliding window used to draw percentiles.')
-    parser.add_argument('--level', '-l',
-                        action='store',
-                        dest='level',
-                        default=99.0,
-                        type=float,
-                        help='Level of confidence. Set to -1 to remove CIs.')
-    parser.add_argument('--samples', '-s',
-                        action='store',
-                        dest='num_samples',
-                        default=10000,
-                        type=int,
-                        help=('Number of bootstrap samples used to estimate ' +
-                              'the rolling confidence interval.'))
     parser.add_argument('--benchmark', '-b',
                         action='store',
                         dest='benchmark',
@@ -511,18 +425,11 @@ if __name__ == '__main__':
     if not options.interactive:
         print 'Saving results to: %s' % options.outfile
     print (('Charting with sliding window size: %d, xlimits: %s, '
-            'single_exec: %s, confidence level: %d '
-            'bootstrap samples: %d and percentiles: %s') %
-            (options.window_size, options.xlimits, options.single_exec,
-             options.level, options.num_samples,
-             " ".join([str(pc) for pc in options.percentiles])))
-    float_percentiles = [float(pc) for pc in options.percentiles]
+            'single_exec: %s, ') %
+            (options.window_size, options.xlimits, options.single_exec))
     main(options.interactive,
          get_data_dictionaries(options.json_files),
-         float_percentiles,
          options.window_size,
-         options.level,
-         options.num_samples,
          options.outfile,
          options.xlimits,
          options.single_exec,
