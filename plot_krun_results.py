@@ -9,7 +9,7 @@ import datetime
 import json
 import math
 import matplotlib
-matplotlib.use('TkAgg')
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy
 import numpy.random
@@ -494,11 +494,14 @@ if __name__ == '__main__':
         parser.print_help()
         sys.exit(1)
     plt.close()  # avoid extra blank window
-    if not options.interactive:
+    if options.interactive:
+        plt.switch_backend('TkAgg')
+    else:
         print 'Saving results to: %s' % options.outfile
     print (('Charting with sliding window size: %d, xlimits: %s, '
             'single_exec: %s, ') %
             (options.window_size, options.xlimits, options.single_exec))
+    print ('Using matplotlib backend: %s' % matplotlib.get_backend())
     main(options.interactive,
          get_data_dictionaries(options.json_files),
          options.window_size,
