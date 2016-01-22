@@ -123,7 +123,7 @@ def main(is_interactive, data_dcts, percentiles, window_size,
                             outliers = data_dcts[machine]['outliers'][key]
                         else:
                             outliers = None
-                        fig, suptitle, export_size = draw_page(is_interactive,
+                        fig, export_size = draw_page(is_interactive,
                                                                key,
                                                                executions,
                                                                machine,
@@ -358,7 +358,6 @@ def draw_page(is_interactive, key, executions, machine_name,
     display_key = '%s, %s' % (bench_display, key_elems[1])
 
     fig.subplots_adjust(**SUBPLOT_PARAMS)
-    suptitle = fig.suptitle(display_key, fontsize=SUPTITLE_FONT_SIZE, fontweight='bold')
     if is_interactive:
         mng = plt.get_current_fig_manager()
         mng.resize(*mng.window.maxsize())
@@ -370,7 +369,7 @@ def draw_page(is_interactive, key, executions, machine_name,
         # Caller MUST close plt.
         export_size = (EXPORT_SIZE_INCHES[0] * n_cols,
                        EXPORT_SIZE_INCHES[1] * n_rows)
-        return fig, suptitle, export_size
+        return fig, export_size
 
 
 def set_pdf_metadata(pdf_document):
