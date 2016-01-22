@@ -269,8 +269,12 @@ def draw_subplot(axis, data, title, x_range, y_range, window_size, outliers,
                                               alpha=FILL_ALPHA,
                                               label='5$\sigma$')
         handles.append(fill_patch)
-    legend = axis.legend(ncol=3, fontsize='medium', handles=handles)
-    legend.draw_frame(False)
+
+    # Avoid drawing the legend if we are only charting measurements.
+    if mean or sigma or (outliers is not None) or (unique is not None) or \
+       (common is not None):
+        legend = axis.legend(ncol=3, fontsize='medium', handles=handles)
+        legend.draw_frame(False)
 
 
 def draw_page(is_interactive, key, executions, machine_name,
