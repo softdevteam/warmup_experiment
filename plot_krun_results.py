@@ -9,7 +9,7 @@ import datetime
 import json
 import math
 import matplotlib
-matplotlib.use('TkAgg')
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy
 import numpy.random
@@ -25,8 +25,6 @@ plt.figure(tight_layout=True)
 
 PDF_FILENAME = 'krun_results.pdf'
 
-SUPTITLE_FONT_SIZE = 18
-
 # Configures border and spacing of subplots.
 # Here we just make it more space efficient for the paper
 SUBPLOT_PARAMS = {
@@ -35,7 +33,7 @@ SUBPLOT_PARAMS = {
     'left': 0.07,
     'right': 0.98,
     'top': 0.95,
-    'wspace': 0.15,
+    'wspace': 0.20,
 }
 
 # Display names that can't be formatted with .title()
@@ -63,10 +61,12 @@ OUTLIER_MARKER = 'ro'
 UNIQUE_MARKER = 'bo'
 COMMON_MARKER = 'go'
 
-TICK_FONTSIZE = 12
-TITLE_FONT_SIZE = 17
-AXIS_FONTSIZE = 14
-BASE_FONTSIZE = 13
+# Default (PDF) font sizes
+TICK_FONTSIZE = 18
+TITLE_FONT_SIZE = 20
+AXIS_FONTSIZE = 20
+BASE_FONTSIZE = 20
+
 FONT = {
     'family': 'sans',
     'weight': 'regular',
@@ -494,11 +494,22 @@ if __name__ == '__main__':
         parser.print_help()
         sys.exit(1)
     plt.close()  # avoid extra blank window
-    if not options.interactive:
+    if options.interactive:
+        plt.switch_backend('TkAgg')
+    else:
         print 'Saving results to: %s' % options.outfile
     print (('Charting with sliding window size: %d, xlimits: %s, '
             'single_exec: %s, ') %
             (options.window_size, options.xlimits, options.single_exec))
+    print ('Using matplotlib backend: %s' % matplotlib.get_backend())
+
+    # smaller fonts for on-screen plots
+    if options.interactive:
+        TICK_FONTSIZE = 12
+        TITLE_FONT_SIZE = 17
+        AXIS_FONTSIZE = 14
+        BASE_FONTSIZE = 13
+
     main(options.interactive,
          get_data_dictionaries(options.json_files),
          options.window_size,
