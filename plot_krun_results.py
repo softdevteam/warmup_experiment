@@ -135,18 +135,18 @@ def main(is_interactive, data_dcts, window_size, outfile, xlimits, single_exec,
                             common = data_dcts[machine]['common_outliers'][key]
                         else:
                             unique, common = None, None
-                        fig, suptitle, export_size = draw_page(is_interactive,
-                                                               key,
-                                                               executions,
-                                                               machine,
-                                                               window_size,
-                                                               xlimits,
-                                                               single_exec,
-                                                               outliers,
-                                                               unique,
-                                                               common,
-                                                               mean,
-                                                               sigma)
+                        fig, export_size = draw_page(is_interactive,
+                                                     key,
+                                                     executions,
+                                                     machine,
+                                                     window_size,
+                                                     xlimits,
+                                                     single_exec,
+                                                     outliers,
+                                                     unique,
+                                                     common,
+                                                     mean,
+                                                     sigma)
                         fig.set_size_inches(*export_size)
                         pdf.savefig(fig,
                                     dpi=fig.dpi, orientation='landscape',
@@ -347,10 +347,8 @@ def draw_page(is_interactive, key, executions, machine_name,
     assert len(key_elems) == 3, \
             'Malformed Krun results file: bad benchmark name: %s' % key
     bench_display = BENCHMARKS.get(key_elems[0], key_elems[0].title())
-    display_key = '%s, %s' % (bench_display, key_elems[1])
 
     fig.subplots_adjust(**SUBPLOT_PARAMS)
-    suptitle = fig.suptitle(display_key, fontsize=SUPTITLE_FONT_SIZE, fontweight='bold')
     if is_interactive:
         mng = plt.get_current_fig_manager()
         mng.resize(*mng.window.maxsize())
@@ -362,7 +360,7 @@ def draw_page(is_interactive, key, executions, machine_name,
         # Caller MUST close plt.
         export_size = (EXPORT_SIZE_INCHES[0] * n_cols,
                        EXPORT_SIZE_INCHES[1] * n_rows)
-        return fig, suptitle, export_size
+        return fig, export_size
 
 
 def set_pdf_metadata(pdf_document):
