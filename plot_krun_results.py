@@ -16,6 +16,7 @@ import numpy.random
 import os
 import os.path
 import seaborn
+import sys
 
 seaborn.set_palette("colorblind")
 seaborn.set_style('whitegrid', {"lines.linewidth": 1.0, "axes.linewidth": 1.0})
@@ -85,74 +86,59 @@ def main(is_interactive, data_dcts, window_size, outfile, xlimits, single_exec,
     """Create a new dictionary in bmark->machine->data format.
     Plot all data.
     """
-    if is_interactive:  # Display all benchmarks on the screen.
-        for machine in data_dcts:
-            keys = sorted(data_dcts[machine]['data'].keys())
-            for key in keys:
-                bench, vm, variant = key.split(':')
-                executions = data_dcts[machine]['data'][key]
-                if benchmark is None and len(executions) == 0:
-                    print('Skipping: %s (no executions)' % key)
-                elif benchmark is None and len(executions[0]) == 0:
-                    print('Skipping: %s (benchmark crashed)' % key)
-                elif (benchmark is not None) and key != benchmark:
-                    continue
+    pdf = None  # PDF output (non-interactive mode).
+
+    if not is_interactive:
+        pdf = PdfPages(outfile)
+        set_pdf_metadata(pdf)
+
+    benchmark_in_results = False
+    for machine in data_dcts:
+        keys = sorted(data_dcts[machine]['data'].keys())
+        if benchmark in keys:
+            benchmark_in_results = True
+        for key in keys:
+            bench, vm, variant = key.split(':')
+            executions = data_dcts[machine]['data'][key]
+            if benchmark is None and len(executions) == 0:
+                print('Skipping: %s (no executions)' % key)
+            elif benchmark is None and len(executions[0]) == 0:
+                print('Skipping: %s (benchmark crashed)' % key)
+            elif (benchmark is not None) and key != benchmark:
+                continue
+            else:
+                if with_outliers:
+                    outliers = data_dcts[machine]['outliers'][key]
                 else:
-                    if with_outliers:
-                        outliers = data_dcts[machine]['outliers'][key]
-                    else:
-                        outliers = None
-                    if unique_outliers:
-                        unique = data_dcts[machine]['unique_outliers'][key]
-                        common = data_dcts[machine]['common_outliers'][key]
-                    else:
-                        unique, common = None, None
-                    draw_page(is_interactive, key, executions, machine,
-                              window_size, xlimits, single_exec, outliers,
-                              unique, common, mean, sigma)
-    else:  # Generate all charts and write to a single PDF.
-        from matplotlib.backends.backend_pdf import PdfPages
-        with PdfPages(outfile) as pdf:
-            set_pdf_metadata(pdf)
-            for machine in data_dcts:
-                keys = sorted(data_dcts[machine]['data'].keys())
-                for key in keys:
-                    bench, vm, variant = key.split(':')
-                    executions = data_dcts[machine]['data'][key]
-                    if benchmark is None and len(executions) == 0:
-                        print('Skipping: %s (no executions)' % key)
-                    elif benchmark is None and len(executions[0]) == 0:
-                        print('Skipping: %s (benchmark crashed)' % key)
-                    elif (benchmark is not None) and key != benchmark:
-                        continue
-                    else:
-                        if with_outliers:
-                            outliers = data_dcts[machine]['outliers'][key]
-                        else:
-                            outliers = None
-                        if unique_outliers:
-                            unique = data_dcts[machine]['unique_outliers'][key]
-                            common = data_dcts[machine]['common_outliers'][key]
-                        else:
-                            unique, common = None, None
-                        fig, export_size = draw_page(is_interactive,
-                                                     key,
-                                                     executions,
-                                                     machine,
-                                                     window_size,
-                                                     xlimits,
-                                                     single_exec,
-                                                     outliers,
-                                                     unique,
-                                                     common,
-                                                     mean,
-                                                     sigma)
-                        fig.set_size_inches(*export_size)
-                        pdf.savefig(fig,
-                                    dpi=fig.dpi, orientation='landscape',
-                                    bbox_inches='tight')
-                        plt.close()
-        print('Saved: %s' % outfile)
+                    outliers = None
+                if unique_outliers:
+                    unique = data_dcts[machine]['unique_outliers'][key]
+                    common = data_dcts[machine]['common_outliers'][key]
+                else:
+                    unique, common = None, None
+                fig, export_size = draw_page(is_interactive,
+                                             key,
+                                             executions,
+                                             machine,
+                                             window_size,
+                                             xlimits,
+                                             single_exec,
+                                             outliers,
+                                             unique,
+                                             common,
+                                             mean,
+                                             sigma)
+                if not is_interactive:
+                    fig.set_size_inches(*export_size)
+                    pdf.savefig(fig, dpi=fig.dpi, orientation='landscape',
+                                bbox_inches='tight')
+                    plt.close()
+        if not is_interactive:
+            pdf.close()
+            print('Saved: %s' % outfile)
+        if benchmark is not None and not benchmark_in_results:
+            fatal_error('Benchmark: %s did not appear in any results file.' %
+                        benchmark)
 
 
 def style_axis(ax, major_xticks, minor_xticks, major_yticks, minor_yticks):
@@ -318,8 +304,9 @@ def draw_page(is_interactive, key, executions, machine_name,
 
     fig, axes = plt.subplots(n_rows, n_cols, squeeze=False)
     key_elems = key.split(':')
-    assert len(key_elems) == 3, \
-            'Malformed Krun results file: bad benchmark name: %s' % key
+    if len(key_elems) != 3:
+            fatal_error('Malformed Krun results file: bad benchmark name: %s' %
+                        key)
     bench_display = BENCHMARKS.get(key_elems[0], key_elems[0].title())
 
     index, row, col = 0, 0, 0
@@ -348,8 +335,8 @@ def draw_page(is_interactive, key, executions, machine_name,
         index = row * MAX_SUBPLOTS_PER_ROW + col
 
     key_elems = key.split(':')
-    assert len(key_elems) == 3, \
-            'Malformed Krun results file: bad benchmark name: %s' % key
+    if not len(key_elems) == 3:
+        fatal_error('Malformed Krun results file: bad benchmark name: %s' % key)
     bench_display = BENCHMARKS.get(key_elems[0], key_elems[0].title())
 
     fig.subplots_adjust(**SUBPLOT_PARAMS)
@@ -397,7 +384,8 @@ def get_data_dictionaries(json_files):
     """
     data_dictionary = dict()
     for filename in json_files:
-        assert os.path.exists(filename), 'File %s does not exist.' % filename
+        if not os.path.exists(filename):
+            fatal_error('File %s does not exist.' % filename)
         print('Loading: %s' % filename)
         data = read_krun_results_file(filename)
         machine_name = data['audit']['uname'].split(' ')[1]
@@ -490,8 +478,14 @@ def create_cli_parser():
     return parser
 
 
+def fatal_error(msg):
+    print('')
+    print('FATAL Krun plot error:')
+    print('\t'+ msg)
+    sys.exit(1)
+
+
 if __name__ == '__main__':
-    import sys
     parser = create_cli_parser()
     options = parser.parse_args()
     if options.interactive and (options.outfile != PDF_FILENAME):
@@ -501,6 +495,7 @@ if __name__ == '__main__':
     if options.interactive:
         plt.switch_backend('TkAgg')
     else:
+        from matplotlib.backends.backend_pdf import PdfPages
         print 'Saving results to: %s' % options.outfile
     print (('Charting with sliding window size: %d, xlimits: %s, '
             'single_exec: %s, ') %
