@@ -116,13 +116,16 @@ build_mpc() {
 GCC_V=4.9.3
 build_gcc() {
     echo "\n===> Download and build GCC\n"
-    if [ -d ${wrkdir}/gcc ]; then return; fi
+    if [ -f ${wrkdir}/gcc-inst/bin/egcc ]; then return; fi
     cd ${wrkdir}
-    wget ftp://ftp.mirrorservice.org/sites/ftp.gnu.org/gnu/gcc/gcc-${GCC_V}/gcc-${GCC_V}.tar.gz || exit $?
-    tar xfzp gcc-${GCC_V}.tar.gz || exit $?
-    mv gcc-${GCC_V} gcc
-    cd gcc
-    LDFLAGS="-L${wrkdir}/gcc-inst/lib" CFLAGS="-I${wrkdir}/gcc-inst/include" \
+    if ! [ -f ${wrkdir}/gcc-${GCC_V}.tar.gz ]; then
+        wget ftp://ftp.mirrorservice.org/sites/ftp.gnu.org/gnu/gcc/gcc-${GCC_V}/gcc-${GCC_V}.tar.gz || exit $?
+    fi
+    if ! [ -d ${wrkdir}/gcc ]; then
+        tar xfzp gcc-${GCC_V}.tar.gz || exit $?;
+        mv gcc-${GCC_V} gcc || exit $?
+    fi
+    cd gcc &&
       ./configure --prefix=${wrkdir}/gcc-inst \
         --verbose \
         --program-transform-name=s,^,e, \
@@ -138,6 +141,9 @@ build_gcc() {
         --enable-threads=posix \
         --enable-wchar_t \
         --disable-libstdcxx-pch \
+        --with-mpfr=${wrkdir}/gcc-inst \
+        --with-mpc=${wrkdir}/gcc-inst \
+        --with-gmp=${wkrdir}/gcc-inst \
       || exit $?
     $MYMAKE
     $MYMAKE install || exit $?
