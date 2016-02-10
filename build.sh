@@ -74,45 +74,6 @@ fetch_krun() {
     fi
 }
 
-GMP_V=6.1.0
-build_gmp() {
-    echo "\n===> Download and build GMP\n"
-    if [ -d ${wrkdir}/gmp ]; then return; fi
-    cd ${wrkdir}
-    wget https://gmplib.org/download/gmp/gmp-${GMP_V}.tar.bz2 || exit $?
-    bunzip2 -c - gmp-${GMP_V}.tar.bz2 | tar xfp -
-    mv gmp-${GMP_V} gmp
-    cd gmp
-    ./configure --prefix=${wrkdir}/gcc-inst || exit $?
-    $MYMAKE install || exit $?
-}
-
-MPFR_V=3.1.3
-build_mpfr() {
-    echo "\n===> Download and build MPFR\n"
-    if [ -d ${wrkdir}/mpfr ]; then return; fi
-    cd ${wrkdir}
-    wget http://www.mpfr.org/mpfr-current/mpfr-${MPFR_V}.tar.bz2 || exit $?
-    bunzip2 -c - mpfr-${MPFR_V}.tar.bz2 | tar xfp -
-    mv mpfr-${MPFR_V} mpfr
-    cd mpfr
-    LDFLAGS="-L${wrkdir}/gcc-inst/lib" CFLAGS="-I${wrkdir}/gcc-inst/include" ./configure --prefix=${wrkdir}/gcc-inst || exit $?
-    $MYMAKE install || exit $?
-}
-
-MPC_V=1.0.3
-build_mpc() {
-    echo "\n===> Download and build MPC\n"
-    if [ -d ${wrkdir}/mpc ]; then return; fi
-    cd ${wrkdir}
-    wget ftp://ftp.mirrorservice.org/sites/ftp.gnu.org/gnu/mpc/mpc-${MPC_V}.tar.gz || exit $?
-    tar xfzp mpc-${MPC_V}.tar.gz || exit $?
-    mv mpc-${MPC_V} mpc
-    cd mpc
-    LDFLAGS="-L${wrkdir}/gcc-inst/lib" CFLAGS="-I${wrkdir}/gcc-inst/include" ./configure --prefix=${wrkdir}/gcc-inst || exit $?
-    $MYMAKE install || exit $?
-}
-
 GCC_V=4.9.3
 build_gcc() {
     echo "\n===> Download and build GCC\n"
@@ -125,28 +86,41 @@ build_gcc() {
         tar xfzp gcc-${GCC_V}.tar.gz || exit $?;
         mv gcc-${GCC_V} gcc || exit $?
     fi
-    cd gcc &&
-      ./configure --prefix=${wrkdir}/gcc-inst \
+    cd gcc || exit $?
+
+    # OpenBSD needs patches
+    if [ `uname` -eq "openbsd" ]; then
+        for i in ../../patches/openbsd_gcc_patches/patch*; do 
+            patch -Ep0 < $i || exit $?
+        done
+    fi
+
+    # download script uses fixed versions, so OK.
+    ./contrib/download_prerequisites || exit $?
+
+    mkdir sd_build || exit $?
+    cd sd_build || exit $?
+
+    CFLAGS="-fPIC" ../configure \
+        --prefix=${wrkdir}/gcc-inst \
+        --disable-bootstrap \
+        --disable-libcilkrts \
+        --program-transform-name=s,^,z, \
         --verbose \
-        --program-transform-name=s,^,e, \
-        --disable-nls  \
-        --with-system-zlib \
         --disable-libmudflap \
         --disable-libgomp \
         --disable-tls \
-        --with-as=/usr/bin/as \
-        --with-ld=/usr/bin/ld \
-        --with-gnu-ld \
-        --with-gnu-as \
+        --enable-languages=c,c++ \
+        --with-system-zlib \
+        --disable-tls \
         --enable-threads=posix \
         --enable-wchar_t \
         --disable-libstdcxx-pch \
-        --with-mpfr=${wrkdir}/gcc-inst \
-        --with-mpc=${wrkdir}/gcc-inst \
-        --with-gmp=${wkrdir}/gcc-inst \
+        --enable-cpp \
+        --enable-shared \
       || exit $?
-    $MYMAKE
-    $MYMAKE install || exit $?
+    $MYMAKE -j4 || exit $?
+    $MYMAKE -j4 install || exit $?
 }
 
 CPYTHONV=2.7.10
@@ -259,7 +233,7 @@ build_v8() {
 	    # simply check that the binary exists and suppress unrelated
 	    # build errors.
 	    # Bug report https://code.google.com/p/v8/issues/detail?id=4500
-		CC=egcc CXX=eg++ gmake native
+		CC=${wkrdir}/gcc-inst/bin/gcc CXX=${wrkdir}/gcc-inst/bin/g++ gmake native
 	    test -f out/native/d8 || exit $?
 	    ;;
     esac
@@ -487,9 +461,6 @@ fetch_libkalibera() {
 
 
 fetch_external_benchmarks
-build_gmp
-build_mpfr
-build_mpc
 build_gcc
 case `uname` in
     Linux)
