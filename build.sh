@@ -74,13 +74,18 @@ fetch_krun() {
     fi
 }
 
+# We build our own fixed version of GCC, thus ruling out differences in
+# packaged compilers for the different platforms.
 GCC_V=4.9.3
+OUR_CC=${wrkdir}/gcc-inst/bin/zgcc
+OUR_CXX=${wrkdir}/gcc-inst/bin/zg++
+GCC_TARBALL_URL=ftp://ftp.mirrorservice.org/sites/ftp.gnu.org/gnu/gcc/gcc-${GCC_V}/gcc-${GCC_V}.tar.gz
 build_gcc() {
     echo "\n===> Download and build GCC\n"
-    if [ -f ${wrkdir}/gcc-inst/bin/egcc ]; then return; fi
+    if [ -f ${OUR_CC} ]; then return; fi
     cd ${wrkdir}
     if ! [ -f ${wrkdir}/gcc-${GCC_V}.tar.gz ]; then
-        wget ftp://ftp.mirrorservice.org/sites/ftp.gnu.org/gnu/gcc/gcc-${GCC_V}/gcc-${GCC_V}.tar.gz || exit $?
+        wget ${GCC_TARBALL_URL} || exit $?
     fi
     if ! [ -d ${wrkdir}/gcc ]; then
         tar xfzp gcc-${GCC_V}.tar.gz || exit $?;
@@ -93,6 +98,12 @@ build_gcc() {
         for i in ../../patches/openbsd_gcc_patches/patch*; do 
             patch -Ep0 < $i || exit $?
         done
+
+        # XXX: Bootstrap currently fails on OpenBSD
+        # https://gcc.gnu.org/bugzilla/show_bug.cgi?id=69757
+        # Hopefully we can remove this when a fix is found.
+        EXTRA_GCC_CONFIGURE_ENV=CFLAGS=-fPIC
+        EXTRA_GCC_CONFIGURE_ARGS=--disable-bootstrap
     fi
 
     # download script uses fixed versions, so OK.
@@ -101,9 +112,9 @@ build_gcc() {
     mkdir sd_build || exit $?
     cd sd_build || exit $?
 
-    CFLAGS="-fPIC" ../configure \
+    env ${EXTRA_GCC_CONFIGURE_ENV} ../configure \
+        ${EXTRA_GCC_CONFIGURE_ARGS} \
         --prefix=${wrkdir}/gcc-inst \
-        --disable-bootstrap \
         --disable-libcilkrts \
         --program-transform-name=s,^,z, \
         --verbose \
