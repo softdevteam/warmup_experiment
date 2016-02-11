@@ -27,14 +27,6 @@ check_for xzdec
 check_for wget
 
 case `uname` in
-    OpenBSD)
-        check_for egcc
-        check_for eg++
-    ;;
-esac
-
-
-case `uname` in
     Linux*) PATCH_ARGS=--backup
 esac
 
@@ -147,7 +139,7 @@ build_cpython() {
     tar xfz Python-${CPYTHONV}.tgz || exit $?
     mv Python-${CPYTHONV} cpython
     cd cpython
-    ./configure --prefix=${wrkdir}/cpython-inst || exit $?
+    CC=${OUR_CC} ./configure --prefix=${wrkdir}/cpython-inst || exit $?
     $MYMAKE || exit $?
     $MYMAKE install || exit $?
     #cp $wrkdir/cpython/Lib/test/pystone.py $wrkdir/benchmarks/dhrystone.py
@@ -174,7 +166,7 @@ build_luajit() {
     tar xfz LuaJIT-${LUAJITV}.tar.gz
     mv LuaJIT-${LUAJITV} luajit
     cd luajit
-    CFLAGS=-DLUAJIT_ENABLE_LUA52COMPAT $MYMAKE || exit $?
+    CFLAGS=-DLUAJIT_ENABLE_LUA52COMPAT $MYMAKE CC=${OUR_CC} || exit $?
 }
 
 PYPYV=4.0.0
@@ -195,16 +187,8 @@ build_pypy() {
         cd pypy/pypy/goal/
         usession=`mktemp -d`
 
-        case `uname` in
-	    Linux*)
-		env PYPY_USESSION_DIR=$usession $PYTHON \
-		    ../../rpython/bin/rpython -Ojit || exit $? ;;
-	    OpenBSD*)
-		# Use GCC from packages, as otherwise the build will
-		# swap the system to death. Long known issue in GCC-4.2
-		env CC=egcc PYPY_USESSION_DIR=$usession $PYTHON \
-		    ../../rpython/bin/rpython -Ojit || exit $? ;;
-        esac
+        env CC=${OUR_CC} PYPY_USESSION_DIR=$usession $PYTHON \
+            ../../rpython/bin/rpython -Ojit || exit $?
 
         rm -rf $usession
     fi
@@ -236,7 +220,7 @@ build_v8() {
     gclient sync
     patch -Ep1 < ${PATCH_DIR}/v8_various.diff || exit $?
     case `uname` in
-        Linux*) make native || exit $? ;;
+        Linux*) CC=${OUR_CC} CXX=${OUR_CXX} make native || exit $? ;;
         OpenBSD*)
 	    patch -Ep1 < ${PATCH_DIR}/v8_openbsd.diff || exit $?
 		# On OpenBSD, the build fails for silly reasons near the very
@@ -244,7 +228,7 @@ build_v8() {
 	    # simply check that the binary exists and suppress unrelated
 	    # build errors.
 	    # Bug report https://code.google.com/p/v8/issues/detail?id=4500
-		CC=${wkrdir}/gcc-inst/bin/gcc CXX=${wrkdir}/gcc-inst/bin/g++ gmake native
+		CC=${OUR_CC} CXX=${OUR_CXX} gmake native
 	    test -f out/native/d8 || exit $?
 	    ;;
     esac
@@ -262,7 +246,7 @@ build_gmake() {
     wget http://ftp.gnu.org/gnu/make/make-${GMAKE_V}.tar.gz || exit $?
     tar zxvf make-${GMAKE_V}.tar.gz || exit $?
     cd make-${GMAKE_V} || exit $?
-    ./configure || exit $?
+    CC=${OUR_CC} ./configure || exit $?
     make || exit $?
     cp make gmake
 }
@@ -288,7 +272,7 @@ build_jdk() {
     JDK_BUILD_PATH=${wrkdir}/make-${GMAKE_V}:${PATH}
     case `uname` in
         Linux)
-	    PATH=${JDK_BUILD_PATH} bash configure \
+	    env CC=${OUR_CC} CXX=${OUR_CXX} PATH=${JDK_BUILD_PATH} bash configure \
 	      --disable-option-checking \
 	      --with-cups-include=/usr/local/include \
 	      --with-jobs=8 \
@@ -305,9 +289,9 @@ build_jdk() {
 		PATH=${JDK_BUILD_PATH} ../make-${GMAKE_V}/make all || exit $?
 	    ;;
         OpenBSD)
-            CPPFLAGS=-I/usr/local/include \
+            env CPPFLAGS=-I/usr/local/include \
               LDFLAGS=-L/usr/local/lib \
-              PATH=${JDK_BUILD_PATH} CC=egcc CXX=eg++ ac_cv_path_NAWK=awk bash configure \
+              PATH=${JDK_BUILD_PATH} CC=${OUR_CC}  CXX=${OUR_CXX} ac_cv_path_NAWK=awk bash configure \
 	    --disable-option-checking \
 	    --with-cups-include=/usr/local/include \
 	    --with-jobs=8 \
@@ -421,7 +405,7 @@ build_hhvm() {
     git submodule update --init --recursive || exit $?
     patch -Ep1 < ${PATCH_DIR}/hhvm_clock_gettime_monotonic.diff || exit $?
     patch -Ep1 < ${PATCH_DIR}/hhvm_cmake.diff || exit $?
-    sh -c "cmake -DMYSQL_UNIX_SOCK_ADDR=/dev/null -DBOOST_LIBRARYDIR=/usr/lib/x86_64-linux-gnu/ . && make" || exit $?
+    sh -c "env CC=${OUR_CC} CXX=${OUR_CXX} cmake -DMYSQL_UNIX_SOCK_ADDR=/dev/null -DBOOST_LIBRARYDIR=/usr/lib/x86_64-linux-gnu/ . && make" || exit $?
     # vm is ${wrkdir}/hhvm/hphp/hhvm/php
 }
 
