@@ -95,7 +95,6 @@ build_gcc() {
         # https://gcc.gnu.org/bugzilla/show_bug.cgi?id=69757
         # Hopefully we can remove this when a fix is found.
         EXTRA_GCC_CONFIGURE_ENV=CFLAGS=-fPIC
-        EXTRA_GCC_CONFIGURE_ARGS=--disable-bootstrap
     fi
 
     # download script uses fixed versions, so OK.
@@ -104,7 +103,7 @@ build_gcc() {
     mkdir sd_build || exit $?
     cd sd_build || exit $?
 
-    env ${EXTRA_GCC_CONFIGURE_ENV} ../configure \
+    ../configure \
         ${EXTRA_GCC_CONFIGURE_ARGS} \
         --prefix=${wrkdir}/gcc-inst \
         --disable-libcilkrts \
