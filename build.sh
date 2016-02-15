@@ -141,7 +141,6 @@ build_cpython() {
     CC=${OUR_CC} ./configure --prefix=${wrkdir}/cpython-inst || exit $?
     $MYMAKE || exit $?
     $MYMAKE install || exit $?
-    #cp $wrkdir/cpython/Lib/test/pystone.py $wrkdir/benchmarks/dhrystone.py
 
     # Install packages.
     # I would liked to have used virtualenv, but cffi fails to install using our manually
@@ -218,19 +217,20 @@ build_v8() {
     git checkout ${V8_V}
     gclient sync
     patch -Ep1 < ${PATCH_DIR}/v8_various.diff || exit $?
-    case `uname` in
-        Linux*) CC=${OUR_CC} CXX=${OUR_CXX} make native || exit $? ;;
-        OpenBSD*)
-	    patch -Ep1 < ${PATCH_DIR}/v8_openbsd.diff || exit $?
-		# On OpenBSD, the build fails for silly reasons near the very
-	    # end, even though the main v8 binary has been built. So we
-	    # simply check that the binary exists and suppress unrelated
-	    # build errors.
-	    # Bug report https://code.google.com/p/v8/issues/detail?id=4500
-		CC=${OUR_CC} CXX=${OUR_CXX} gmake native
-	    test -f out/native/d8 || exit $?
-	    ;;
-    esac
+
+    # V8 mistakes our compiler for clang for some reason.
+    # We are forcing clang=0
+    patch -Ep1 < ${PATCH_DIR}/v8_openbsd.diff || exit $?
+
+    # The build fails for silly reasons near the very end, even though the main
+    # v8 binary has been built. So we simply check that the binary exists and
+    # suppress unrelated build errors.
+    # Bug report https://code.google.com/p/v8/issues/detail?id=4500
+    #
+    # This used to be only the case on OpenBSD, but since we started building
+    # our own gcc, the tests also fail in strange ways on linux.
+    env GYP_DEFINES="clang=0" CC=${OUR_CC} CXX=${OUR_CXX} gmake native
+    test -f out/native/d8 || exit $?
     PATH=${OLDPATH}
 }
 
@@ -271,7 +271,7 @@ build_jdk() {
     JDK_BUILD_PATH=${wrkdir}/make-${GMAKE_V}:${PATH}
     case `uname` in
         Linux)
-	    env CC=${OUR_CC} CXX=${OUR_CXX} PATH=${JDK_BUILD_PATH} bash configure \
+	    env CC=zgcc CXX=zg++ PATH=${JDK_BUILD_PATH}:`dirname ${OUR_CC}`  bash configure \
 	      --disable-option-checking \
 	      --with-cups-include=/usr/local/include \
 	      --with-jobs=8 \
@@ -358,13 +358,22 @@ build_graal() {
     # feature off.
     ${MX} makefile -o ../jvmci/make/jvmci.make
 
+    # mx won't listen to CC/CXX
+    ln -sf ${OUR_CC} `dirname ${OUR_CC}`/gcc
+    ln -sf ${OUR_CXX} `dirname ${OUR_CXX}`/g++
+    GRAAL_PATH=`dirname ${OUR_CC}`:${PATH}
+
     # Then we can build as usual.
-    ${MX} build || exit $?
+    env PATH=${GRAAL_PATH} ${MX} build || exit $?
 
     # Build both server backends.
     # We need jvmci for Java and server for JRuby.
-    ${MX} --vm jvmci --vmbuild product build
-    ${MX} --vm server --vmbuild product build
+    env PATH=${GRAAL_PATH} ${MX} --vm jvmci --vmbuild product build
+    env PATH=${GRAAL_PATH} ${MX} --vm server --vmbuild product build
+
+    # remove the symlinks
+    rm `dirname ${OUR_CC}`/gcc `dirname ${OUR_CC}`/g++ || exit $?
+
 }
 
 
@@ -404,8 +413,16 @@ build_hhvm() {
     git submodule update --init --recursive || exit $?
     patch -Ep1 < ${PATCH_DIR}/hhvm_clock_gettime_monotonic.diff || exit $?
     patch -Ep1 < ${PATCH_DIR}/hhvm_cmake.diff || exit $?
-    sh -c "env CC=${OUR_CC} CXX=${OUR_CXX} cmake -DMYSQL_UNIX_SOCK_ADDR=/dev/null -DBOOST_LIBRARYDIR=/usr/lib/x86_64-linux-gnu/ . && make" || exit $?
-    # vm is ${wrkdir}/hhvm/hphp/hhvm/php
+
+    # Some parts of the build (e.g. OCaml)  won't listen to CC/CXX
+    ln -sf ${OUR_CC} `dirname ${OUR_CC}`/gcc || exit $?
+    ln -sf ${OUR_CXX} `dirname ${OUR_CXX}`/g++ || exit $?
+    HHVM_PATH=`dirname ${OUR_CC}`:${PATH}
+
+    env PATH=${HHVM_PATH} CC=${OUR_CC} CXX=${OUR_CXX} sh -c "cmake -DMYSQL_UNIX_SOCK_ADDR=/dev/null -DBOOST_LIBRARYDIR=/usr/lib/x86_64-linux-gnu/ . && make" || exit $?
+
+    # remove the symlinks
+    rm `dirname ${OUR_CC}`/gcc `dirname ${OUR_CC}`/g++ || exit $?
 }
 
 
