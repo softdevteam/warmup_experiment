@@ -12,8 +12,7 @@ ifeq (${UNAME}, OpenBSD)
 	JAVA_INC = ${JAVA_HOME}/include/openbsd
 endif
 
-# XXX build our on GCC and plug in
-CC = cc
+CC=${PWD}/work/gcc-inst/bin/zgcc
 
 all: build-vms build-benchs build-krun build-startup
 	@echo ""
@@ -33,7 +32,7 @@ build-benchs: build-krun
 		${MAKE} CC=${CC} JAVAC=${JAVAC}
 
 build-krun:
-	cd krun && ${MAKE} JAVA_CPPFLAGS='"-I${JAVA_HOME}/include -I${JAVA_INC}"' \
+	cd krun && ${MAKE} CC=${CC} JAVA_CPPFLAGS='"-I${JAVA_HOME}/include -I${JAVA_INC}"' \
 		JAVA_LDFLAGS=-L${JAVA_HOME}/lib \
 		JAVAC=${JAVAC} ENABLE_JAVA=1
 
