@@ -1,7 +1,5 @@
 #! /bin/sh
 
-# This assumes a linux x86_64 machine. We used Debian 8.
-
 missing=0
 check_for () {
     which $1 > /dev/null 2> /dev/null
