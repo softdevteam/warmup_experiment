@@ -35,6 +35,7 @@ else
     PYTHON=`which python2.7`
 fi
 
+# This all requires GNU make and assumes you have it installed.
 which gmake > /dev/null 2> /dev/null
 if [ $? -eq 0 ]; then
     MYMAKE=gmake
@@ -221,7 +222,7 @@ build_v8() {
     #
     # This used to be only the case on OpenBSD, but since we started building
     # our own gcc, the tests also fail in strange ways on linux.
-    env GYP_DEFINES="clang=0" CC=${OUR_CC} CXX=${OUR_CXX} gmake native
+    env GYP_DEFINES="clang=0" CC=${OUR_CC} CXX=${OUR_CXX} ${MYMAKE} native
     test -f out/native/d8 || exit $?
     PATH=${OLDPATH}
 }
