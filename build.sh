@@ -88,11 +88,6 @@ build_gcc() {
         for i in ../../patches/openbsd_gcc_patches/patch*; do 
             patch -Ep0 < $i || exit $?
         done
-
-        # XXX: Bootstrap currently fails on OpenBSD
-        # https://gcc.gnu.org/bugzilla/show_bug.cgi?id=69757
-        # Hopefully we can remove this when a fix is found.
-        EXTRA_GCC_CONFIGURE_ENV=CFLAGS=-fPIC
     fi
 
     # download script uses fixed versions, so OK.
@@ -102,7 +97,6 @@ build_gcc() {
     cd sd_build || exit $?
 
     ../configure \
-        ${EXTRA_GCC_CONFIGURE_ARGS} \
         --prefix=${wrkdir}/gcc-inst \
         --disable-libcilkrts \
         --program-transform-name=s,^,z, \
@@ -266,10 +260,10 @@ build_jdk() {
     xzdec ${JDK_DIST} | tar xf - || exit $?
     mv ${JDK_INNER_DIR} openjdk
     cd openjdk || exit $?
-    JDK_BUILD_PATH=${wrkdir}/make-${GMAKE_V}:${PATH}
+    JDK_BUILD_PATH=${wrkdir}/make-${GMAKE_V}:`dirname ${OUR_CC}`:${PATH}
     case `uname` in
         Linux)
-	    env CC=zgcc CXX=zg++ PATH=${JDK_BUILD_PATH}:`dirname ${OUR_CC}`  bash configure \
+	    env CC=zgcc CXX=zg++ PATH=${JDK_BUILD_PATH}  bash configure \
 	      --disable-option-checking \
 	      --with-cups-include=/usr/local/include \
 	      --with-jobs=8 \
@@ -288,7 +282,7 @@ build_jdk() {
         OpenBSD)
             env CPPFLAGS=-I/usr/local/include \
               LDFLAGS=-L/usr/local/lib \
-              PATH=${JDK_BUILD_PATH} CC=${OUR_CC}  CXX=${OUR_CXX} ac_cv_path_NAWK=awk bash configure \
+              CC=zgcc CXX=zg++ PATH=${JDK_BUILD_PATH} ac_cv_path_NAWK=awk bash configure \
 	    --disable-option-checking \
 	    --with-cups-include=/usr/local/include \
 	    --with-jobs=8 \
@@ -471,6 +465,15 @@ fetch_libkalibera() {
 
 fetch_external_benchmarks
 build_gcc
+
+# Put GCC libs into linker path
+# Needed for (e.g.) V8 to find libstdc++
+if [ `uname` = "Linux" ]; then
+    export LD_LIBRARY_PATH=${wrkdir}/gcc-inst/lib64
+else
+    export LD_LIBRARY_PATH=${wrkdir}/gcc-inst/lib
+fi
+
 case `uname` in
     Linux)
 	fetch_libkalibera
