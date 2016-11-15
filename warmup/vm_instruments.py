@@ -6,9 +6,11 @@ import abc
 def merge_instr_data(file_data):
     """Merge data from one or more instr_data JSON dictionaries.
     """
-    instr_data = {'raw_vm_events': list()}
+    instr_data = {'raw_vm_events': list(), 'jit_times': list()}
     for dict_ in file_data:
         instr_data['raw_vm_events'].append(dict_['raw_vm_events'])
+        if 'jit_times' in dict_:  # PyPy only
+            instr_data['jit_times'].append(dict_['jit_times'])
     return instr_data
 
 
@@ -96,24 +98,25 @@ class PyPyInstrumentParser(VMInstrumentParser):
 
     def __init__(self, instr_data):
         VMInstrumentParser.__init__(self, 'PyPy')
-        self.instr_data = instr_data['raw_vm_events'] if instr_data else None
+        self.instr_data = instr_data if instr_data else None
         self.parse_instr_data()
 
     def parse_instr_data(self):
         if self.instr_data is None:
             return None
-        for p_exec in xrange(len(self.instr_data)):
-            iterations = {'gc': list(), 'jit': list()}
-            for inproc_iter_num, node in enumerate(self.instr_data[p_exec]):
+        raw_events = self.instr_data['raw_vm_events']
+        for p_exec in xrange(len(raw_events)):
+            iterations = {'gc': list()}
+            for inproc_iter_num, node in enumerate(raw_events[p_exec]):
                 event_type, start_time, stop_time, children = node
                 assert start_time == stop_time == None
-                iteration = {'gc': 0, 'jit': 0}
+                iteration = {'gc': 0}
                 for child in children:
                     self._parse_node(child, iteration)
                 iterations['gc'].append(iteration['gc'])
-                iterations['jit'].append(iteration['jit'])
+            # Note JIT times do not come out of the 'raw_vm_events'
             self.chart_data.append([ChartData('GC', iterations['gc'], 'GC events') ,
-                                    ChartData('JIT', iterations['jit'], 'JIT tracing')])
+                                    ChartData('JIT', self.instr_data['jit_times'][p_exec], 'JIT tracing')])
 
     def _parse_node(self, node, info):
         """Recurse the event tree summing time spent in gc and tracing.
@@ -127,8 +130,6 @@ class PyPyInstrumentParser(VMInstrumentParser):
         net_time = gross_time - child_time
         if event_type.startswith('gc-'):
             info['gc'] += net_time
-        elif event_type.startswith('jit-'):
-            info['jit'] += net_time
         else:
             print 'WARNING: unknown event in PyPy instrumentation: %s' % event_type
         return net_time
