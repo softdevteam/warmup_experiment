@@ -1103,10 +1103,11 @@ if __name__ == '__main__':
 
     # Smaller fonts for on-screen plots.
     if options.outfile is None:
-        TICK_FONTSIZE = 12
-        TITLE_FONT_SIZE = 17
-        AXIS_FONTSIZE = 14
-        BASE_FONTSIZE = 13
+        TICK_FONTSIZE = 4
+        TITLE_FONT_SIZE = 6
+        AXIS_FONTSIZE = 4
+        BASE_FONTSIZE = 4
+        LEGEND_FONTSIZE = 4
 
     data, plot_titles = get_data_dictionaries(options.json_files[0],
                             options.benchmarks, options.wallclock,
