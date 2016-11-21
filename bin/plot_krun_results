@@ -103,12 +103,11 @@ INSET_TICK_FONTSIZE = 14
 
 # Default (PDF) font sizes, used with -o. Interactive mode sizes set near the
 # end of the script.
-SUPPLEMENTARY_TICK_FONTSIZE = 4  # Core cycles and instrumentation charts.
-TICK_FONTSIZE = 6
+SUPPLEMENTARY_TICK_FONTSIZE = 6  # Core cycles and instrumentation charts.
+TICK_FONTSIZE = 8
 TITLE_FONT_SIZE = 8
-AXIS_FONTSIZE = 6
-BASE_FONTSIZE = 6
-LEGEND_FONTSIZE = 8
+AXIS_FONTSIZE = 8
+BASE_FONTSIZE = 8
 YTICK_FORMAT = '%.4f'
 
 
@@ -477,7 +476,7 @@ def draw_process_exec(grid_cell, data, cycles_data,
                         color=INSTR_COLOR, label=(instr_data[index].title),
                       linewidth=PLOT_LINE_WIDTH, zorder=ZORDER_DATA)
             y_ax = axis.get_yaxis()
-            y_ax.set_tick_params(labelsize=TICK_FONTSIZE, colors=INSTR_COLOR)
+            y_ax.set_tick_params(labelsize=SUPPLEMENTARY_TICK_FONTSIZE, colors=INSTR_COLOR)
             axis.set_ylabel(instr_data[index].title, fontsize=AXIS_FONTSIZE, color=INSTR_COLOR)
             axis.yaxis.set_label_position('right')
             axis.set_ylim(instr_y_ranges[index])
@@ -1103,11 +1102,11 @@ if __name__ == '__main__':
     # Smaller fonts for on-screen plots.
     if options.outfile is None:
         SUPPLEMENTARY_TICK_FONTSIZE = 4  # Core cycles and instrumentation charts.
-        TICK_FONTSIZE = 4
+        TICK_FONTSIZE = 6
         TITLE_FONT_SIZE = 6
-        AXIS_FONTSIZE = 4
-        BASE_FONTSIZE = 4
-        LEGEND_FONTSIZE = 4
+        AXIS_FONTSIZE = 6
+        BASE_FONTSIZE = 6
+        LEGEND_FONTSIZE = 6
 
     data, plot_titles = get_data_dictionaries(options.json_files[0],
                             options.benchmarks, options.wallclock,
