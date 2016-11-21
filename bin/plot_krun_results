@@ -1035,12 +1035,6 @@ def create_cli_parser():
                         dest='legend_off',
                         default=True,
                         help='Do not draw a legend.')
-    parser.add_argument('--export-size',
-                        action='store',
-                        default='12, 10',
-                        help="Set the total size (comma separated pair, "
-                             "in inches) of each process execution's "
-                             "plots in the output.")
     parser.add_argument('--cycles-ylimits',
                         action='store',
                         default=None,
