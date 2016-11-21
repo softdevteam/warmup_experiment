@@ -120,7 +120,7 @@ FONT = {
 matplotlib.rc('font', **FONT)
 
 MAX_SUBPLOTS_PER_ROW = 2
-EXPORT_SIZE_INCHES = [4, 4]
+EXPORT_SIZE_INCHES = [4, 2]
 DPI = 300
 
 
@@ -500,7 +500,7 @@ def draw_process_exec(grid_cell, data, cycles_data,
     # Margin MUST be adjusted after plotting is complete.
     add_margin_to_axes(axis1, x=0.02, y=0.02)
     # Return lines and labels so that we can draw a single legend for the page.
-    return handles_labels
+    return n_rows, handles_labels
 
 
 def draw_page(is_interactive, executions, cycles_executions,
@@ -571,12 +571,12 @@ def draw_page(is_interactive, executions, cycles_executions,
         # Get axis and draw plot.
         inner_grid = outer_grid[row, col]
         x_bounds = [xlimits_start, xlimits_stop]
-        handles, labels = draw_process_exec(inner_grid, data, cycles_data,
-                              instr_data, instr_y_ranges,
-                              titles[index], x_bounds, [y_min, y_max], window_size,
-                              outliers_exec, unique_exec, common_exec, changepoint_exec,
-                              changepoint_mean_exec, median, tukey, core_cycles,
-                              cycles_ylimits)
+        inner_rows, (handles, labels) = draw_process_exec(inner_grid, data,
+                                          cycles_data, instr_data, instr_y_ranges,
+                                          titles[index], x_bounds, [y_min, y_max],
+                                          window_size, outliers_exec, unique_exec,
+                                          common_exec, changepoint_exec, changepoint_mean_exec,
+                                          median, tukey, core_cycles, cycles_ylimits)
         col += 1
         if col == MAX_SUBPLOTS_PER_ROW:
             col = 0
@@ -626,10 +626,13 @@ def draw_page(is_interactive, executions, cycles_executions,
         pyplot.close()
         return None, None
     else:
-        # Return the figure to be saved in a multipage PDF.
+        # Return the figure to be saved in a multipage PDF. The size returned
+        # relates to the size of the whole page, so we must compute it from
+        # the size of the p_exec plots.
+        stack_size = inner_rows - 1  # Number of plots apart from wallclock times.
+        plot_heights = EXPORT_SIZE_INCHES[1] + (0.25 * stack_size * EXPORT_SIZE_INCHES[0])
+        export_size = (EXPORT_SIZE_INCHES[0] * n_cols, plot_heights * n_rows)
         # Caller MUST close pyplot.
-        export_size = (EXPORT_SIZE_INCHES[0] * n_cols,
-                       EXPORT_SIZE_INCHES[1] * n_rows)
         return fig, export_size
 
 
