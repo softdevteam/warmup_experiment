@@ -101,12 +101,13 @@ PERF_YTICK_FORMAT = '%.1f'
 INSET_RECT = (0.675, 0.82, 0.3, 0.15)
 INSET_TICK_FONTSIZE = 14
 
-# Default (PDF) font sizes
-TICK_FONTSIZE = 8
-TITLE_FONT_SIZE = 10
-AXIS_FONTSIZE = 8
-BASE_FONTSIZE = 8
-LEGEND_FONTSIZE = 10
+# Default (PDF) font sizes, used with -o. Interactive mode sizes set near the
+# end of the script.
+TICK_FONTSIZE = 6
+TITLE_FONT_SIZE = 8
+AXIS_FONTSIZE = 6
+BASE_FONTSIZE = 6
+LEGEND_FONTSIZE = 8
 YTICK_FORMAT = '%.4f'
 
 
