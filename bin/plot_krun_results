@@ -118,7 +118,7 @@ FONT = {
 matplotlib.rc('font', **FONT)
 
 MAX_SUBPLOTS_PER_ROW = 2
-EXPORT_SIZE_INCHES = [12, 10]
+EXPORT_SIZE_INCHES = [4, 4]
 DPI = 300
 
 
@@ -1075,14 +1075,6 @@ if __name__ == '__main__':
             (matplotlib.__version__, matplotlib.get_backend()))
     print(('Charting with sliding window size: %d, xlimits: %s') %
            (options.window_size, options.xlimits))
-
-    # Set process execution plot-stack sizes
-    try:
-        sz_x, sz_y = options.export_size.split(',')
-        EXPORT_SIZE_INCHES[0] = float(sz_x)
-        EXPORT_SIZE_INCHES[1] = float(sz_y)
-    except ValueError:
-        fatal_error('invalid --export-size argument')
 
     if options.cycles_ylimits and options.wallclock:
         fatal_error('Cannot use --cycles-ylimits AND --wallclock-only.')
