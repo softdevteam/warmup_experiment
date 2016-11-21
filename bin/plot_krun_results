@@ -103,6 +103,7 @@ INSET_TICK_FONTSIZE = 14
 
 # Default (PDF) font sizes, used with -o. Interactive mode sizes set near the
 # end of the script.
+SUPPLEMENTARY_TICK_FONTSIZE = 4  # Core cycles and instrumentation charts.
 TICK_FONTSIZE = 6
 TITLE_FONT_SIZE = 8
 AXIS_FONTSIZE = 6
@@ -448,7 +449,7 @@ def draw_process_exec(grid_cell, data, cycles_data,
                       linewidth=PLOT_LINE_WIDTH, zorder=ZORDER_DATA)
             # Style axes and grid.
             y_ax = axis.get_yaxis()
-            y_ax.set_tick_params(labelsize=TICK_FONTSIZE, colors=CYCLES_COLOR, zorder=ZORDER_GRID)
+            y_ax.set_tick_params(labelsize=SUPPLEMENTARY_TICK_FONTSIZE, colors=CYCLES_COLOR, zorder=ZORDER_GRID)
             axis.set_ylabel('CC #%d' % core_cycles[core], fontsize=AXIS_FONTSIZE, color=CYCLES_COLOR)
             axis.yaxis.set_label_position('right')
             ymin, ymax = axis.get_ylim()
@@ -1104,6 +1105,7 @@ if __name__ == '__main__':
 
     # Smaller fonts for on-screen plots.
     if options.outfile is None:
+        SUPPLEMENTARY_TICK_FONTSIZE = 4  # Core cycles and instrumentation charts.
         TICK_FONTSIZE = 4
         TITLE_FONT_SIZE = 6
         AXIS_FONTSIZE = 4
