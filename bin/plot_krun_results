@@ -37,8 +37,8 @@ pyplot.figure(tight_layout=True)
 SUBPLOT_PARAMS = {
     'hspace': 0.35,
     'bottom': 0.07,
-    'left': 0.07,
-    'right': 0.93,
+    'left': 0.01,
+    'right': 0.99,
     'top': 0.90,
     'wspace': 0.30,
 }
