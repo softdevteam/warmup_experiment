@@ -120,7 +120,7 @@ FONT = {
 matplotlib.rc('font', **FONT)
 
 MAX_SUBPLOTS_PER_ROW = 2
-EXPORT_SIZE_INCHES = [4, 2]
+EXPORT_SIZE_INCHES = [4, 3]
 DPI = 300
 
 
