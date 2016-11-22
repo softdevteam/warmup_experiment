@@ -251,7 +251,7 @@ def main(is_interactive, data_dcts, plot_titles, window_size, outfile,
             if not is_interactive:
                 fig.set_size_inches(*export_size)
                 pdf.savefig(fig, dpi=fig.dpi, orientation='landscape',
-                            bbox_inches='tight')
+                            bbox_inches='tight', pad_inches=0)
                 pyplot.close()
     except KeyboardInterrupt:
         pass  # Avoid printing a traceback.
