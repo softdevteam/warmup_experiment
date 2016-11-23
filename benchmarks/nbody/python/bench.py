@@ -121,10 +121,6 @@ def inner_iter(checksum, n, ref='sun'):
     advance(0.01, n, system, pairs)
     checksum += report_energy(system, pairs)
 
-    if checksum == 666: # arbitrary value XXX
-        print("bad checksum: %f vs %f" % (checksum, EXPECT_CHECKSUM))
-        sys.exit(1)
-
     return checksum
 
 CKSUM_MOD = 12345677

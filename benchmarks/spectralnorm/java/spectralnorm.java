@@ -27,10 +27,6 @@ public class spectralnorm
 
 	public static long inner_iter(int n, long checksum) {
 		checksum += new spectralnorm().Approximate(n);
-		if (checksum == 666) { // XXX arbitrary
-			System.out.println("bad checksum: " + checksum + " vs " + EXPECT_CKSUM);
-			System.exit(1);
-		}
         return checksum;
 	}
 
