@@ -23,9 +23,11 @@ all: java-benchmarks c-benchmarks
 
 java-benchmarks:
 	for i in ${BENCHMARKS}; do \
+		if [ "$$i" = "spectralnorm" ]; then \
 		echo "Building java benchmark $${i}..."; \
 		cd ${PWD}/$${i}/java && \
 		CLASSPATH=../../../krun/iterations_runners/ ${JAVAC} `ls *.java | grep -v trace`; \
+		fi; \
 		done
 
 c-benchmarks:
