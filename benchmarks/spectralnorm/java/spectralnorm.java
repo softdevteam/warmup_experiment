@@ -18,18 +18,16 @@ public class spectralnorm
 	private static final int SPECTRAL_N = 1000;
 	private static final double EXPECT_CKSUM = 1.2742241481294835914184204739285632967948913574218750;
 
-	public static void runIter(int n) {
+	public static long runIter(int n, long checksum) {
 		for (int i = 0; i < n; i++) {
-			inner_iter(SPECTRAL_N);
+			checksum = inner_iter(SPECTRAL_N, checksum);
 		}
+        return checksum;
 	}
 
-	public static void inner_iter(int n) {
-		double checksum = new spectralnorm().Approximate(n);
-		if (checksum != EXPECT_CKSUM) {
-			System.out.println("bad checksum: " + checksum + " vs " + EXPECT_CKSUM);
-			System.exit(1);
-		}
+	public static long inner_iter(int n, long checksum) {
+		checksum += new spectralnorm().Approximate(n);
+        return checksum;
 	}
 
 	private final double Approximate(int n) {

@@ -11,7 +11,6 @@ EXPECT_CHECKSUM = -0.3381550232201908645635057837353087961673736572265625
 N_ADVANCES = 100000
 EPSILON = 0.0000000000001
 
-
 def combinations(l):
     result = []
     for x in xrange(len(l) - 1):
@@ -114,8 +113,7 @@ def offset_momentum(ref, bodies, px=0.0, py=0.0, pz=0.0):
     v[1] = py / m
     v[2] = pz / m
 
-def inner_iter(n, ref='sun'):
-    checksum = 0
+def inner_iter(checksum, n, ref='sun'):
     system, bodies, pairs = setup_state()
 
     offset_momentum(bodies[ref], system)
@@ -123,10 +121,11 @@ def inner_iter(n, ref='sun'):
     advance(0.01, n, system, pairs)
     checksum += report_energy(system, pairs)
 
-    if abs(checksum - EXPECT_CHECKSUM) >= EPSILON:
-        print("bad checksum: %f vs %f" % (checksum, EXPECT_CHECKSUM))
-        sys.exit(1)
+    return checksum
 
-def run_iter(n):
+CKSUM_MOD = 12345677
+def run_iter(n, checksum):
     for i in xrange(n):
-        inner_iter(N_ADVANCES)
+        checksum += inner_iter(checksum, N_ADVANCES)
+    checksum = abs(checksum) % CKSUM_MOD
+    return checksum
