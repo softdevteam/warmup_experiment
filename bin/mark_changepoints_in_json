@@ -4,6 +4,7 @@ Write changepoint and classification information into JSON files.
 """
 
 import argparse
+import copy
 import math
 import numpy
 import os
@@ -45,6 +46,11 @@ class Segment(object):
         self.iqr = q3 - q1
         self.lower_ci = q1 - 1.5 * self.iqr
         self.upper_ci = q3 + 1.5 * self.iqr
+
+    def __deepcopy__(self, memo):
+        return Segment(self.delta, self.start, self.end, self.mean,
+                       self.variance, copy.deepcopy(self.data, memo),
+                       copy.deepcopy(self.outliers, memo))
 
     def overlaps_with(self, other):
         """Return True if the confidence interval of 'other' segment overlaps
@@ -173,19 +179,42 @@ class Segments(object):
             if math.fabs(self.segments[0].mean - self.segments[1].mean) < self.delta:
                 self._merge_segment(0)
 
+    def _merge_within_percent_of_last_segment(self, pc_bound=0.1):
+        """Create a shadow list of segments where intermediate segments whose
+        means are within pc_bound percent of the last segment mean have
+        been deleted. This list is does not make sense as a list of segments
+        (it is only useful for classification) so it should never be stored
+        as an attribute.
+        """
+        shadow_segments = [copy.deepcopy(segment) for segment in self.segments]
+        last_segment_mean = shadow_segments[-1].mean
+        if len(shadow_segments) > 2:
+            # Don't check whether last segment mean is like itself!
+            i = len(shadow_segments) - 2
+            while i >= 0:
+                pc = (math.fabs(shadow_segments[i].mean - last_segment_mean) /
+                      last_segment_mean * 100.0)
+                if pc <= pc_bound:
+                    del shadow_segments[i]
+                i -= 1
+        return shadow_segments
+
     def get_classification(self):
         """Return the classification for this run sequence.
         """
+        # First merge any segments that are within 0.1% of the final segment.
+        # This allows us to ignore short, minor changes in segment means.
+        shadow_segments = self._merge_within_percent_of_last_segment(pc_bound=0.1)
         classification = ''
         # Flat -> no changepoints.
-        if len(self.segments) == 1:
+        if len(shadow_segments) == 1:
             classification = 'flat'
         # No steady state -> there are changes after we expect steady state.
-        elif self.segments[-1].start > (self.length - self.steady_state):
+        elif shadow_segments[-1].start > (self.length - self.steady_state):
             classification = 'no steady state'
         # Warmup -> first segment mean is highest and last is the lowest.
-        elif (self.segments[-1].start <= (self.length - self.steady_state) and
-              self.segments[-1].mean == min(self.segments, key=lambda s: s.mean).mean):
+        elif (shadow_segments[-1].start <= (self.length - self.steady_state) and
+              shadow_segments[-1].mean == min(shadow_segments, key=lambda s: s.mean).mean):
             classification = 'warmup'
         # Slowdown (b) -> no warmup and no changepoints after we expect a
         #                 steady state.
