@@ -187,13 +187,14 @@ class Segments(object):
         as an attribute.
         """
         shadow_segments = [copy.deepcopy(segment) for segment in self.segments]
+        last_segment_mean = shadow_segments[-1].mean
         if len(shadow_segments) > 2:
-            last_segment_mean = shadow_segments[-1].mean
             # Don't check whether last segment mean is like itself!
             i = len(shadow_segments) - 2
             while i >= 0:
-                if (shadow_segments[i].mean > last_segment_mean and
-                    (last_segment_mean / shadow_segments[i].mean * 100.0) <= pc_bound):
+                pc = (math.fabs(shadow_segments[i].mean - last_segment_mean) /
+                      last_segment_mean * 100.0)
+                if pc <= pc_bound:
                     del shadow_segments[i]
                 i -= 1
         return shadow_segments
