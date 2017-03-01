@@ -105,13 +105,13 @@ def collect_summary_statistics(data_dictionaries, half_bound, delta, steady_stat
                 median_iter, error_iter = None, None
                 median_time_to_steady, error_time_to_steady = None, None
                 median_time, error_time = bootstrap_confidence_interval(steady_state_means)
-                if median_time - error_time < 0.0:
+                if error_time > median_time:
                     error_time = (0.0, error_time)
                 else:
                     error_time = (error_time,)
             else:
                 median_time, error_time = bootstrap_confidence_interval(steady_state_means)
-                if median_time - error_time < 0.0:
+                if error_time > median_time:
                     error_time = (0.0, error_time)
                 else:
                     error_time = (error_time,)
@@ -119,12 +119,20 @@ def collect_summary_statistics(data_dictionaries, half_bound, delta, steady_stat
                     median_iter, error_iter = bootstrap_confidence_interval(steady_iters)
                     median_iter = int(math.ceil(median_iter))
                     error_iter = int(math.ceil(error_iter))
-                    if median_iter - error_iter < 0:
+                    if error_iter > median_iter:
                         error_iter = (0, error_iter)
                     else:
                         error_iter = (error_iter,)
                     median_time_to_steady, error_time_to_steady = bootstrap_confidence_interval(time_to_steadys)
-                    error_time_to_steady = (error_time_to_steady,)  # TODO: Truncated CI.
+                    # Check whether the error is wider than the median, OR
+                    # whether the lower CI of the time to reach a steady state
+                    # implies that one or more of the early iterations took
+                    # < 0 seconds to complete.
+                    if (error_time_to_steady > median_time_to_steady or
+                        (median_time_to_steady - error_time_to_steady) / median_iter < 1.0):
+                        error_time_to_steady = (0.0, error_time_to_steady)
+                    else:
+                        error_time_to_steady = (error_time_to_steady,)
                 else:  # No changepoints in any process executions.
                     assert False  # Should be handled by elif clause above.
             # Add summary for this benchmark.
