@@ -1,4 +1,4 @@
-#!/usr/bin/env python2.7
+#!/usr/bin/env pypy
 """Summarise benchmark classifications.
 Must be run after mark_changepoints_in_json.
 """
