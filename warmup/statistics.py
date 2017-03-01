@@ -3,7 +3,7 @@ import math
 from kalibera import Data
 
 CONFIDENCE = 0.99
-ITERATIONS = 10000
+ITERATIONS = 100000
 
 
 def mean(seq):
