@@ -204,10 +204,10 @@ $"""  % (median_s, error_s)
             error_s = '(%d, %d)' % (error_tuple[0], error_tuple[1])
         elif brief:
             median_s = '%.2f' % median
-            error_s = '(%.3f, %.3f)' % (error_tuple[0], error_tuple[1])
+            error_s = '(%.1f, %.3f)' % (error_tuple[0], error_tuple[1])
         else:
             median_s = '%.5f' % median
-            error_s = '(%.6f, %.6f)' % (error_tuple[0], error_tuple[1])
+            error_s = '(%.1f, %.6f)' % (error_tuple[0], error_tuple[1])
         return """$
 \\begin{array}{rr}
 \\scriptstyle{%s} \\\\[-6pt]
