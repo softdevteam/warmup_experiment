@@ -176,22 +176,45 @@ def escape(word):
 
 
 
-def format_median_error(median, error, as_integer=False, brief=False):
-    if as_integer:
-        median_s = '%d' % int(median)
-        error_s = '%d' % int(error)
-    elif brief:
-        median_s = '%.2f' % median
-        error_s = '%.3f' % error
-    else:
-        median_s = '%.5f' % median
-        error_s = '%.6f' % error
-    return """$
+def format_median_error(median, error_tuple, as_integer=False, brief=False):
+    """Format a median value and a confidence interval.
+    error_tuple may have a single value, i.e. MEDIAN +/- ERROR, or may be a
+    2-tuple, i.e. MEDIAN (LOW_ERROR, HIGH_ERROR).
+    """
+    if len(error_tuple) == 1:
+        error = error_tuple[0]
+        if as_integer:
+            median_s = '%d' % int(median)
+            error_s = '%d' % int(error)
+        elif brief:
+            median_s = '%.2f' % median
+            error_s = '%.3f' % error
+        else:
+            median_s = '%.5f' % median
+            error_s = '%.6f' % error
+        return """$
 \\begin{array}{rr}
 \\scriptstyle{%s} \\\\[-6pt]
 \\scriptscriptstyle{\\pm%s}
 \\end{array}
 $"""  % (median_s, error_s)
+    else:
+        if as_integer:
+            median_s = '%d' % median
+            error_s = '(%d, %d)' % (error_tuple[0], error_tuple[1])
+        elif brief:
+            median_s = '%.2f' % median
+            error_s = '(%.3f, %.3f)' % (error_tuple[0], error_tuple[1])
+        else:
+            median_s = '%.5f' % median
+            error_s = '(%.6f, %.6f)' % (error_tuple[0], error_tuple[1])
+        return """$
+\\begin{array}{rr}
+\\scriptstyle{%s} \\\\[-6pt]
+\\scriptscriptstyle{%s}
+\\end{array}
+$"""  % (median_s, error_s)
+
 
 
 def preamble(title, doc_opts=DEFAULT_DOCOPTS):
