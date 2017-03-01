@@ -111,7 +111,6 @@ def collect_summary_statistics(data_dictionaries, half_bound, delta, steady_stat
                     error_time = (error_time,)
             else:
                 median_time, error_time = bootstrap_confidence_interval(steady_state_means)
-                median_time, error_time = bootstrap_confidence_interval(steady_state_means)
                 if median_time - error_time < 0.0:
                     error_time = (0.0, error_time)
                 else:
