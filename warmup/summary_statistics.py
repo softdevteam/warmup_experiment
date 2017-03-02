@@ -105,13 +105,13 @@ def collect_summary_statistics(data_dictionaries, half_bound, delta, steady_stat
                 median_iter, error_iter = None, None
                 median_time_to_steady, error_time_to_steady = None, None
                 median_time, error_time = bootstrap_confidence_interval(steady_state_means)
-                if error_time > median_time:
+                if error_time >= median_time:
                     error_time = (0.0, error_time)
                 else:
                     error_time = (error_time,)
             else:
                 median_time, error_time = bootstrap_confidence_interval(steady_state_means)
-                if error_time > median_time:
+                if error_time >= median_time:
                     error_time = (0.0, error_time)
                 else:
                     error_time = (error_time,)
