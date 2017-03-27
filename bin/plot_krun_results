@@ -416,6 +416,9 @@ class ProcessExecChart(object):
         # Shared information for grid styles.
         self.major_xticks = compute_grid_offsets(self.x_bounds[0], self.x_bounds[1], GRID_MAJOR_X_DIVS)
         self.minor_xticks = compute_grid_offsets(self.x_bounds[0], self.x_bounds[1], GRID_MINOR_X_DIVS)
+        # Shared information for segment annotations.
+        self.annotations_x_padding = (x_bounds[1] - x_bounds[0]) * 0.01
+        self.annotations_y_padding = (y_range[1] - y_range[0]) * 0.1
         # Calculate the number of plots needed.
         self.n_rows = 1
         if cycles_data:
@@ -495,6 +498,7 @@ class ProcessExecChart(object):
                         color=LINE_COLOUR, zorder=ZORDER_DATA, linewidth=LINE_WIDTH)
         self.wallclock_axis.autoscale(enable=False, axis='both')
         self._plot_changepoints(self.wallclock_axis, large_markers=True)
+        self._plot_segment_annotations(self.wallclock_axis)
         self._plot_outliers(self.wallclock_axis, large_markers=True)
         if self.median:  # Plot the median.
             self.plot_median(self.wallclock_axis)
@@ -570,6 +574,29 @@ class ProcessExecChart(object):
             axis.scatter(self.changepoints, [self.y_range[0] for _ in self.changepoints],
                               c=LINE_COLOUR, marker=OUTLIER_MARKER, s=size,
                               zorder=ZORDER_CHANGEPOINTS)
+
+    def _plot_segment_annotations(self, axis):
+        """Annotate axis with segment means as text.
+        TODO: Check the user has passed in --with-changepoint-means!
+        """
+        if self.changepoints:
+            for cpt in xrange(len(self.changepoint_means)):
+                if cpt == 0:
+                    x_coord = self.x_bounds[0]
+                    if len(self.wallclock_data[self.x_bounds[0]:self.changepoints[0]]) > 0:
+                        y_slice = self.wallclock_data[self.x_bounds[0]:self.changepoints[0]]
+                    else:
+                        y_slice = self.wallclock_data[self.x_bounds[0]]
+                elif cpt == len(self.changepoint_means) - 1:
+                    x_coord = self.changepoints[-1] + self.annotations_x_padding
+                    y_slice = self.wallclock_data[self.changepoints[-1] + 1:]
+                else:
+                    x_coord = self.changepoints[cpt - 1] + self.annotations_x_padding
+                    y_slice = self.wallclock_data[self.changepoints[cpt - 1] + 1:self.changepoints[cpt]]
+                y_coord = max(y_slice) + self.annotations_y_padding
+                axis.text(x_coord, y_coord, '%.4f' % self.changepoint_means[cpt],
+                          horizontalalignment='left', verticalalignment='center',
+                          fontsize=INSET_TICK_FONTSIZE, rotation=90)
 
     def plot_cycles_data(self):
         """Add core cycles data on another set of charts."""
@@ -842,6 +869,9 @@ def draw_page(is_interactive, executions, cycles_executions,
         index = row * MAX_SUBPLOTS_PER_ROW + col
     # Update page grid before drawing insets, to ensure bounding boxes are correct.
     outer_grid.update(**SUBPLOT_PARAMS)
+
+    # Draw an inset, if required. This MUST be done after adjusting subplots,
+    # so that we can calculate the correct bounding box for the inset.
     if inset:
         for chart in p_exec_charts:
             chart.plot_inset(chart.wallclock_axis, fig)
