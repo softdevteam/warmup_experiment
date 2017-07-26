@@ -182,7 +182,7 @@ def draw_plot(same, changed, outfile):
     min_x, max_x = 0, int(ORIGINAL_PEXECS)
     min_y, max_y = 0., max(y_vals)
     # Plot data.
-    axis.plot(x_vals, y_vals, marker='x', markersize=4, linestyle='-', color=LINE_COLOUR)
+    axis.plot(x_vals, y_vals, marker='.', markersize=6, linestyle='-', color=LINE_COLOUR)
     # Re-style the chart.
     xlim = (min_x - (min_x % 100), max_x)
     major_xticks = range(xlim[0], xlim[1] + 2, 2)
@@ -190,7 +190,7 @@ def draw_plot(same, changed, outfile):
     style_axis(axis, major_xticks, [], major_yticks, [], TICK_FONTSIZE)
     axis.set_xticklabels([str(label) for label in major_xticks], rotation=270)
     axis.set_xlabel('#process executions', fontsize=AXIS_FONTSIZE)
-    axis.set_ylabel('% of VM, benchmark pairs with the same classifications as n=30',
+    axis.set_ylabel('% of VM, benchmark pairs with similar classifications as n=30',
                     fontsize=AXIS_FONTSIZE)
     axis.set_xlim(xlim)
     add_margin_to_axes(axis, x=0.02, y=0.02)
