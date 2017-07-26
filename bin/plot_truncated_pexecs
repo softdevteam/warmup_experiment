@@ -164,15 +164,15 @@ def count_changed_trials(classifications, trials):
     return num_similar, num_different
 
 
-def draw_plot(same, changed, outfile):
+def draw_plot(same, different, outfile):
     """Plot 'same' data and write to PDF file."""
 
     pdf = PdfPages(outfile)
     fig, axis = pyplot.subplots()
     # Prepare data.
-    assert same.keys() == changed.keys()
+    assert same.keys() == different.keys()
     x_vals = sorted(same.keys())
-    y_vals = [float(same[x]) / (changed[x] + same[x]) * 100.0 for x in sorted(same.keys())]
+    y_vals = [float(same[x]) / (different[x] + same[x]) * 100.0 for x in sorted(same.keys())]
     min_x, max_x = 0, int(ORIGINAL_PEXECS)
     min_y, max_y = 0.0, 100.0  # Percentages.
     # Plot data.
@@ -215,5 +215,5 @@ if __name__ == '__main__':
     parser = create_cli_parser()
     options = parser.parse_args()
     classifications, trials = generate_trials(options.results_file)
-    same, changed = count_changed_trials(classifications, trials)
-    draw_plot(same, changed, options.plot_file)
+    same, different = count_changed_trials(classifications, trials)
+    draw_plot(same, different, options.plot_file)
