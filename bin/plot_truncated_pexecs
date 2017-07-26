@@ -120,8 +120,9 @@ def generate_trials(json_file):
 
 
 def do_cis_differ((x1, y1), (x2, y2)):
-    """Given to CIs return True if they do NOT overlap."""
+    """Given two CIs return True if they do NOT overlap."""
 
+    assert y1 > x1 and y2 > x2
     return y1 < x2 or y2 < x1
 
 
