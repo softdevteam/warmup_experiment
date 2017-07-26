@@ -150,11 +150,12 @@ def count_changed_trials(classifications, trials):
                 num_similar[n_pexecs] += NUMBER_TRIALS
             else:
                 # Of the NUMBER_TRIALS we generated for this n_pexecs, how many
-                # trials resulted in a significantly different set of classifications
-                # to the original? Here be dragons.
+                # trials resulted in a significantly different set of
+                # classifications to the original? Here be dragons.
                 for trial in xrange(NUMBER_TRIALS):
                     for category in CATEGORIES:
-                        count = trials[n_pexecs][key][trial].count(category)
+                        count = trials[n_pexecs][key][trial][CATEGORIES.index(category)]
+                        assert count <= n_pexecs
                         this_ci = proportion_confint(count, n_pexecs, alpha=ALPHA, method=METHOD)
                         if do_cis_differ(original_cis[key][category], this_ci):
                             num_different[n_pexecs] += 1
