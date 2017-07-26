@@ -128,8 +128,6 @@ def do_cis_differ((x1, y1), (x2, y2)):
 def count_changed_trials(classifications, trials):
     """What proportion of trials changed classifications?"""
 
-    total_pexecs = ORIGINAL_PEXECS * len(classifications)
-    print '%s pexecs in original data' % total_pexecs
     num_same = dict()  # n_pexecs -> int
     num_changed = dict()  # n_pexecs -> int
     # Generate confidence intervals for the data in the original experiment.
