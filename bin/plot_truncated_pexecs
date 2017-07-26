@@ -93,6 +93,7 @@ def generate_trials(json_file):
     """
 
     classifications = parse_json(json_file)  # Original data.
+    rangen = random.Random()
     trials = dict()
     for n_pexecs in xrange(MIN_PEXECS, MAX_PEXECS + 1):
         trials[n_pexecs] = dict()
@@ -104,7 +105,7 @@ def generate_trials(json_file):
                 for _ in xrange(NUMBER_TRIALS):
                     counts = [0, 0, 0, 0]
                     for _ in xrange(n_pexecs):
-                        next_class = random.choice(classifications[key])
+                        next_class = rangen.choice(classifications[key])
                         counts[CATEGORIES.index(next_class)] += 1
                     trials[n_pexecs][key].append(counts)
     return classifications, trials
