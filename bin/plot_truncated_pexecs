@@ -128,8 +128,8 @@ def do_cis_differ((x1, y1), (x2, y2)):
 def count_changed_trials(classifications, trials):
     """What proportion of trials changed classifications?"""
 
-    num_same = dict()  # n_pexecs -> int
-    num_changed = dict()  # n_pexecs -> int
+    num_similar = dict()  # n_pexecs -> int
+    num_different = dict()  # n_pexecs -> int
     # Generate confidence intervals for the data in the original experiment.
     original_cis = dict()
     for key in classifications:
@@ -140,13 +140,13 @@ def count_changed_trials(classifications, trials):
                                    alpha=ALPHA, method=METHOD)
     # Compare to data from the Bernoulli trials.
     for n_pexecs in xrange(MIN_PEXECS, MAX_PEXECS + 1):
-        num_same[n_pexecs] = 0
-        num_changed[n_pexecs] = 0
+        num_similar[n_pexecs] = 0
+        num_different[n_pexecs] = 0
         for key in classifications:
             if all_same_category(classifications[key]):
                 # If the original pexecs for this key all had same classification,
                 # no pexecs will have changed in the trials.
-                num_same[n_pexecs] += NUMBER_TRIALS
+                num_similar[n_pexecs] += NUMBER_TRIALS
             else:
                 # Of the NUMBER_TRIALS we generated for this n_pexecs, how many
                 # trials resulted in a significantly different set of classifications
@@ -160,10 +160,10 @@ def count_changed_trials(classifications, trials):
                             similar = False
                             break
                     if similar:
-                        num_same[n_pexecs] += 1
+                        num_similar[n_pexecs] += 1
                     else:
-                        num_changed[n_pexecs] += 1
-    return num_same, num_changed
+                        num_different[n_pexecs] += 1
+    return num_similar, num_different
 
 
 def draw_plot(same, changed, outfile):
