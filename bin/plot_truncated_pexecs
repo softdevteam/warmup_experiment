@@ -115,6 +115,7 @@ def generate_trials(json_file):
                     for _ in xrange(n_pexecs):
                         next_class = rangen.choice(classifications[key])
                         counts[CATEGORIES.index(next_class)] += 1
+                    assert sum(counts)== n_pexecs
                     trials[n_pexecs][key].append(counts)
     return classifications, trials
 
