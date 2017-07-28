@@ -135,6 +135,8 @@ def count_changed_trials(classifications, trials):
     # Generate confidence intervals for the data in the original experiment.
     original_cis = dict()
     for key in classifications:
+        if len(classifications[key]) == 0 or all_same_category(classifications[key]):
+            continue
         original_cis[key] = dict()
         for category in CATEGORIES:
             original_cis[key][category] = \
@@ -145,7 +147,9 @@ def count_changed_trials(classifications, trials):
         num_similar[n_pexecs] = 0
         num_different[n_pexecs] = 0
         for key in classifications:
-            if all_same_category(classifications[key]):
+            if len(classifications[key]) == 0:
+                continue  # Skipped benchmark.
+            elif all_same_category(classifications[key]):
                 # If the original pexecs for this key all had same classification,
                 # no pexecs will have changed in the trials.
                 num_similar[n_pexecs] += NUMBER_TRIALS
